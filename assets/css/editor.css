@@ -21,12 +21,12 @@
 .ed-grp { display: flex; align-items: center; gap: 8px; }
 .ed-grp-t { font-family: var(--mono); font-size: 9.5px; letter-spacing: .14em; color: var(--muted); }
 
-.ed-seg { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: rgba(10,10,10,.05); }
+.ed-seg { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(10,10,10,.05); }
 .ed-seg button {
   display: inline-flex; align-items: center; gap: 5px;
   border: 0; background: transparent; color: var(--ink-soft);
   font-family: var(--din); font-size: 12.5px; letter-spacing: .03em;
-  padding: 6px 9px; border-radius: 7px; transition: background .15s, color .15s;
+  padding: 6px 12px; border-radius: 999px; transition: background .15s, color .15s;
   white-space: nowrap; cursor: pointer;
 }
 .ed-seg button:hover { background: rgba(255,255,255,.72); }
@@ -71,7 +71,7 @@
 
 .ed-node {
   position: absolute; width: 132px;
-  background: #fff; border: 1.5px solid var(--hair, #e4dfd4); border-radius: 12px;
+  background: #fff; border: 1.5px solid var(--hair, #e4dfd4); border-radius: 0;
   padding: 9px 11px; box-shadow: 0 6px 18px rgba(0,0,0,.08);
   cursor: grab; user-select: none; box-sizing: border-box;
   transition: border-color .12s, box-shadow .12s;
@@ -88,6 +88,20 @@
   border-radius: 5px; padding: 1px 6px; font-family: var(--mono, monospace);
 }
 .ed-node .ed-birth { font-size: 11px; color: var(--muted, #9a9183); font-family: var(--mono, monospace); }
+
+/* 竖排：人物卡改成窄高的竖牌，姓名逐字竖写 */
+body[data-orient="vertical"] .ed-node {
+  width: 64px; height: 128px; padding: 10px 7px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+body[data-orient="vertical"] .ed-node .ed-name {
+  writing-mode: vertical-rl; text-orientation: upright;
+  white-space: nowrap; overflow: hidden; text-overflow: clip;
+  max-height: 82px; letter-spacing: .06em; line-height: 1.15;
+}
+body[data-orient="vertical"] .ed-node .ed-sub {
+  flex-direction: column; align-items: center; gap: 4px; margin-top: 6px;
+}
 
 /* 拖拽时的对齐辅助线 */
 .ed-guide { position: absolute; z-index: 4; pointer-events: none; background: var(--accent, #ff7500); opacity: .55; }
@@ -183,7 +197,7 @@
 
 .ed-modal {
   width: min(430px, 100%); max-height: calc(100vh - 80px); display: flex; flex-direction: column;
-  background: #fbfaf8; border-radius: 16px; overflow: hidden;
+  background: #fbfaf8; border-radius: 0; overflow: hidden;
   box-shadow: 0 30px 90px rgba(0,0,0,.42), 0 0 0 1px rgba(10,10,10,.06);
   animation: edPop .18s cubic-bezier(.2,.9,.2,1);
 }

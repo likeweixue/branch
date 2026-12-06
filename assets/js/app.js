@@ -55,6 +55,14 @@
   var layoutMode = settings.layout === 'vertical' ? 'vertical' : 'horizontal';
   var customMode = settings.layout_mode === 'custom';   // 用编辑器保存的手工位置
 
+  /* 竖排时人物卡变成窄高竖牌，尺寸要跟绘制、连线几何同步 */
+  function syncNodeSize() {
+    NODE_W = layoutMode === 'vertical' ? 64 : 176;
+    NODE_H = layoutMode === 'vertical' ? 132 : 60;
+    PARTNER_OFF = NODE_W + PARTNER_GAP;
+  }
+  syncNodeSize();
+
   var pos = {};        // id -> {x,y}  (世界坐标，节点中心)
   var view = { x: 0, y: 0, k: 1 };
 
@@ -387,57 +395,116 @@
     card.setAttribute('class', 'nd-card');
     card.setAttribute('x', -NODE_W / 2); card.setAttribute('y', -NODE_H / 2);
     card.setAttribute('width', NODE_W); card.setAttribute('height', NODE_H);
-    card.setAttribute('rx', 12);
+    card.setAttribute('rx', 0);
     g.appendChild(card);
 
-    var ava = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    ava.setAttribute('class', 'nd-ava');
-    ava.setAttribute('cx', -NODE_W / 2 + 30); ava.setAttribute('cy', 0); ava.setAttribute('r', 20);
-    g.appendChild(ava);
+    if (layoutMode === 'vertical') {
+      /* 竖牌：头像在上，姓名逐字竖排，字辈压底 */
+      var avaY = -46;
+      var ava = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      ava.setAttribute('class', 'nd-ava');
+      ava.setAttribute('cx', 0); ava.setAttribute('cy', avaY); ava.setAttribute('r', 15);
+      g.appendChild(ava);
 
-    var ini = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    ini.setAttribute('class', 'nd-ini');
-    ini.setAttribute('x', -NODE_W / 2 + 30); ini.setAttribute('y', 0);
-    ini.setAttribute('font-size', '16');
-    ini.textContent = (m.name || '?').slice(0, 1);
-    g.appendChild(ini);
+      var ini = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      ini.setAttribute('class', 'nd-ini');
+      ini.setAttribute('x', 0); ini.setAttribute('y', avaY);
+      ini.setAttribute('font-size', '13');
+      ini.textContent = (m.name || '?').slice(0, 1);
+      g.appendChild(ini);
 
-    // 头像（后台填了图床链接才画）：圆形裁切，失败时露出下面的首字
-    if (m.avatar) {
-      var cid = 'avc-' + m.id;
-      var clip = document.createElementNS('http://www.w3.org/2000/svg', 'clipPath');
-      clip.setAttribute('id', cid);
-      var cc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      cc.setAttribute('cx', -NODE_W / 2 + 30); cc.setAttribute('cy', 0); cc.setAttribute('r', 20);
-      clip.appendChild(cc);
-      g.appendChild(clip);
-      var img = document.createElementNS('http://www.w3.org/2000/svg', 'image');
-      img.setAttribute('href', m.avatar);
-      img.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', m.avatar);
-      img.setAttribute('x', -NODE_W / 2 + 10); img.setAttribute('y', -20);
-      img.setAttribute('width', 40); img.setAttribute('height', 40);
-      img.setAttribute('preserveAspectRatio', 'xMidYMid slice');
-      img.setAttribute('clip-path', 'url(#' + cid + ')');
-      img.setAttribute('class', 'nd-photo');
-      img.setAttribute('referrerpolicy', 'no-referrer');
-      g.appendChild(img);
+      if (m.avatar) {
+        var cidV = 'avc-' + m.id;
+        var clipV = document.createElementNS('http://www.w3.org/2000/svg', 'clipPath');
+        clipV.setAttribute('id', cidV);
+        var ccV = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        ccV.setAttribute('cx', 0); ccV.setAttribute('cy', avaY); ccV.setAttribute('r', 15);
+        clipV.appendChild(ccV);
+        g.appendChild(clipV);
+        var imgV = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+        imgV.setAttribute('href', m.avatar);
+        imgV.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', m.avatar);
+        imgV.setAttribute('x', -15); imgV.setAttribute('y', avaY - 15);
+        imgV.setAttribute('width', 30); imgV.setAttribute('height', 30);
+        imgV.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+        imgV.setAttribute('clip-path', 'url(#' + cidV + ')');
+        imgV.setAttribute('class', 'nd-photo');
+        imgV.setAttribute('referrerpolicy', 'no-referrer');
+        g.appendChild(imgV);
+      }
+
+      var vName = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      vName.setAttribute('class', 'nd-name nd-name-v');
+      vName.setAttribute('x', 0);
+      vName.setAttribute('text-anchor', 'middle');
+      var chars = Array.from(m.name || '(无名)');
+      var step = 15, cy = 18;
+      var y0 = cy - (chars.length - 1) * step / 2;
+      chars.forEach(function (ch, i) {
+        var tspan = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+        tspan.setAttribute('x', 0);
+        tspan.setAttribute('y', y0 + i * step);
+        tspan.textContent = ch;
+        vName.appendChild(tspan);
+      });
+      g.appendChild(vName);
+
+      var vSub = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      vSub.setAttribute('class', 'nd-zb nd-zb-v');
+      vSub.setAttribute('x', 0); vSub.setAttribute('y', 58);
+      vSub.setAttribute('text-anchor', 'middle');
+      vSub.textContent = m.zi_bei ? ('〔' + m.zi_bei + '〕') : (m.gender === 'female' ? '女' : '男');
+      g.appendChild(vSub);
+    } else {
+      var ava = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      ava.setAttribute('class', 'nd-ava');
+      ava.setAttribute('cx', -NODE_W / 2 + 30); ava.setAttribute('cy', 0); ava.setAttribute('r', 20);
+      g.appendChild(ava);
+
+      var ini = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      ini.setAttribute('class', 'nd-ini');
+      ini.setAttribute('x', -NODE_W / 2 + 30); ini.setAttribute('y', 0);
+      ini.setAttribute('font-size', '16');
+      ini.textContent = (m.name || '?').slice(0, 1);
+      g.appendChild(ini);
+
+      // 头像（后台填了图床链接才画）：圆形裁切，失败时露出下面的首字
+      if (m.avatar) {
+        var cid = 'avc-' + m.id;
+        var clip = document.createElementNS('http://www.w3.org/2000/svg', 'clipPath');
+        clip.setAttribute('id', cid);
+        var cc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        cc.setAttribute('cx', -NODE_W / 2 + 30); cc.setAttribute('cy', 0); cc.setAttribute('r', 20);
+        clip.appendChild(cc);
+        g.appendChild(clip);
+        var img = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+        img.setAttribute('href', m.avatar);
+        img.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', m.avatar);
+        img.setAttribute('x', -NODE_W / 2 + 10); img.setAttribute('y', -20);
+        img.setAttribute('width', 40); img.setAttribute('height', 40);
+        img.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+        img.setAttribute('clip-path', 'url(#' + cid + ')');
+        img.setAttribute('class', 'nd-photo');
+        img.setAttribute('referrerpolicy', 'no-referrer');
+        g.appendChild(img);
+      }
+
+      var name = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      name.setAttribute('class', 'nd-name');
+      name.setAttribute('x', -NODE_W / 2 + 58); name.setAttribute('y', -4);
+      name.setAttribute('text-anchor', 'start');
+      name.textContent = m.name || '(无名)';
+      g.appendChild(name);
+
+      var sub = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      sub.setAttribute('class', 'nd-zb');
+      sub.setAttribute('x', -NODE_W / 2 + 58); sub.setAttribute('y', 16);
+      sub.setAttribute('text-anchor', 'start');
+      var zb = m.zi_bei ? ('〔' + m.zi_bei + '〕') : '';
+      var yr = m.birth ? (m.birth.slice(0, 4) + '年') : '';
+      sub.textContent = (zb + (zb && yr ? ' ' : '') + yr).trim() || (m.gender === 'female' ? '女' : '男');
+      g.appendChild(sub);
     }
-
-    var name = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    name.setAttribute('class', 'nd-name');
-    name.setAttribute('x', -NODE_W / 2 + 58); name.setAttribute('y', -4);
-    name.setAttribute('text-anchor', 'start');
-    name.textContent = m.name || '(无名)';
-    g.appendChild(name);
-
-    var sub = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    sub.setAttribute('class', 'nd-zb');
-    sub.setAttribute('x', -NODE_W / 2 + 58); sub.setAttribute('y', 16);
-    sub.setAttribute('text-anchor', 'start');
-    var zb = m.zi_bei ? ('〔' + m.zi_bei + '〕') : '';
-    var yr = m.birth ? (m.birth.slice(0, 4) + '年') : '';
-    sub.textContent = (zb + (zb && yr ? ' ' : '') + yr).trim() || (m.gender === 'female' ? '女' : '男');
-    g.appendChild(sub);
 
     g.addEventListener('mouseenter', function (e) { showTip(m, e); });
     g.addEventListener('mousemove', function (e) { moveTip(e); });
@@ -706,6 +773,7 @@
       // 手工布局下点这个 = 回到自动排列（换个方向看）
       layoutMode = layoutMode === 'horizontal' ? 'vertical' : 'horizontal';
       customMode = false;
+      syncNodeSize();
       this.textContent = layoutMode === 'horizontal' ? '⇄ 竖排' : '⇄ 横排';
       render();
     });

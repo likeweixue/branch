@@ -74,7 +74,9 @@ button{font-family:inherit; cursor:pointer;}
 .zp-node .nd-photo{pointer-events:none;}
 .zp-node .nd-ini{font-family:var(--din); font-weight:700; fill:var(--ink); text-anchor:middle; dominant-baseline:central;}
 .zp-node .nd-name{font-family:var(--zh); font-size:13px; fill:var(--ink); text-anchor:start; dominant-baseline:central;}
+.zp-node .nd-name-v{font-size:13px; text-anchor:middle;}
 .zp-node .nd-zb{font-family:var(--mono); font-size:9px; letter-spacing:.1em; fill:var(--muted); text-anchor:start;}
+.zp-node .nd-zb-v{letter-spacing:0; text-anchor:middle;}
 
 /* —— 悬浮信息卡 —— */
 .zp-tip{position:fixed; z-index:120; min-width:210px; max-width:280px; background:var(--card); border:1px solid var(--hair);
@@ -102,7 +104,7 @@ button{font-family:inherit; cursor:pointer;}
 /* —— 登录浮层 —— */
 .zp-modal-mask{position:fixed; inset:0; z-index:200; background:rgba(10,11,16,.45); backdrop-filter:blur(3px); display:none; align-items:center; justify-content:center;}
 .zp-modal-mask.on{display:flex;}
-.zp-modal{width:min(380px,92vw); background:var(--card); border-radius:14px; overflow:hidden; box-shadow:0 30px 90px rgba(0,0,0,.5);}
+.zp-modal{width:min(380px,92vw); background:var(--card); border-radius:0; overflow:hidden; box-shadow:0 30px 90px rgba(0,0,0,.5);}
 .zp-modal .m-head{padding:16px 20px; border-bottom:1px solid var(--hair-soft); display:flex; align-items:center; justify-content:space-between;}
 .zp-modal .m-head h3{margin:0; font-family:var(--din); font-size:16px; letter-spacing:.04em;}
 .zp-modal .m-head .x{cursor:pointer; color:var(--muted); font-size:18px; line-height:1;}

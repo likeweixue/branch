@@ -60,7 +60,7 @@ $zb = $settings['zi_bei'] ?? [];
 <link rel="stylesheet" href="<?= zp_asset('assets/css/app.css') ?>">
 <style>
   .sub-wrap{max-width:1080px; margin:88px auto 60px; padding:0 20px; display:grid; grid-template-columns:1fr 300px; gap:26px; align-items:start;}
-  .sub-card{background:var(--card); border:1px solid var(--hair); border-radius:14px; padding:26px 26px 24px; box-shadow:0 10px 30px rgba(0,0,0,.05);}
+  .sub-card{background:var(--card); border:1px solid var(--hair); border-radius:0; padding:26px 26px 24px; box-shadow:0 10px 30px rgba(0,0,0,.05);}
   .sub-card h1{font-family:var(--din); font-size:22px; letter-spacing:.03em; margin:0 0 6px;}
   .sub-sub{color:var(--muted); font-size:13px; line-height:1.7; margin:0 0 20px;}
   .sub-tabs{display:flex; gap:8px; margin-bottom:20px;}
@@ -84,7 +84,7 @@ $zb = $settings['zi_bei'] ?? [];
   .sub-ava-prev img{width:100%; height:100%; object-fit:cover; display:block;}
   .sub-actions{display:flex; align-items:center; gap:12px; margin-top:22px;}
   .sub-hp{position:absolute; left:-9999px; width:1px; height:1px; opacity:0;}
-  .sub-side{background:var(--card); border:1px solid var(--hair); border-radius:14px; padding:20px; box-shadow:0 10px 30px rgba(0,0,0,.04);}
+  .sub-side{background:var(--card); border:1px solid var(--hair); border-radius:0; padding:20px; box-shadow:0 10px 30px rgba(0,0,0,.04);}
   .sub-side h3{font-family:var(--din); font-size:13px; letter-spacing:.08em; margin:0 0 12px; color:var(--ink-soft);}
   .sub-step{display:flex; gap:10px; font-size:12px; line-height:1.65; color:var(--ink-soft); margin-bottom:12px;}
   .sub-step b{flex:0 0 20px; height:20px; border-radius:50%; background:var(--accent-soft); color:var(--accent);

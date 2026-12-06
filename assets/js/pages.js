@@ -42,6 +42,17 @@
 
   if (search) search.addEventListener('input', apply);
 
+  /* 语录：卡片 / 列表视图切换 */
+  var viewBtn = document.getElementById('pgView');
+  if (viewBtn && isQuote) {
+    viewBtn.addEventListener('click', function () {
+      var on = list.classList.toggle('is-list');
+      viewBtn.classList.toggle('on', on);
+      viewBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      viewBtn.textContent = on ? '▦ 卡片' : '▤ 列表';
+    });
+  }
+
   if (sortBtn) {
     sortBtn.addEventListener('click', function () {
       var dir = sortBtn.getAttribute('data-dir') === 'asc' ? 'desc' : 'asc';

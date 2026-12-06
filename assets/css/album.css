@@ -42,9 +42,22 @@
 .al-item.is-broken::after { content: "图片加载失败"; position: absolute; inset: 0; display: flex; align-items: center;
   justify-content: center; font-family: var(--mono); font-size: 10px; letter-spacing: .1em; color: var(--muted); }
 
-/* —— 左上：信息与筛选 —— */
-.al-hud { position: fixed; left: 18px; top: 72px; z-index: 70; width: 302px; max-width: calc(100vw - 36px);
-  padding: 14px 16px 12px; border-radius: 14px; border: 1px solid var(--hair);
+/* —— 左上：胶囊按钮（面板收起态） —— */
+.al-tab { position: fixed; left: 18px; top: 72px; z-index: 71; display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 14px 7px 12px; border-radius: 999px; border: 1px solid var(--hair);
+  background: rgba(251, 250, 248, .9); backdrop-filter: blur(10px);
+  box-shadow: 0 8px 22px rgba(10, 10, 10, .08); cursor: pointer;
+  font-family: var(--din); font-size: 12.5px; color: var(--ink); letter-spacing: .04em; transition: all .16s; }
+.al-tab:hover { border-color: var(--accent); color: var(--accent); }
+.al-tab .al-tab-en { font-family: var(--mono); font-size: 9px; letter-spacing: .22em; color: var(--accent); }
+.al-tab b { font-weight: 600; }
+.al-tab .al-tab-n { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.al-tab.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.al-tab.on .al-tab-en, .al-tab.on .al-tab-n { color: rgba(255, 255, 255, .62); }
+
+/* —— 左上：信息与筛选（点胶囊展开） —— */
+.al-hud { position: fixed; left: 18px; top: 112px; z-index: 70; width: 302px; max-width: calc(100vw - 36px);
+  padding: 14px 16px 12px; border-radius: 0; border: 1px solid var(--hair);
   background: rgba(251, 250, 248, .9); backdrop-filter: blur(10px);
   box-shadow: 0 12px 32px rgba(10, 10, 10, .09); }
 .al-hud-en { font-family: var(--mono); font-size: 9.5px; letter-spacing: .3em; color: var(--accent); }
@@ -62,17 +75,15 @@
 .al-chip:hover { border-color: var(--ink-soft); color: var(--ink); }
 .al-chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
 
-/* —— 左下：缩放 —— */
-.al-zoom { position: fixed; left: 18px; bottom: 18px; z-index: 70; display: flex; gap: 6px;
-  padding: 6px; border-radius: 12px; border: 1px solid var(--hair); background: rgba(251, 250, 248, .9);
-  backdrop-filter: blur(8px); box-shadow: 0 8px 22px rgba(10, 10, 10, .08); }
-.al-zoom button { width: 34px; height: 32px; border: 1px solid var(--hair); border-radius: 8px; background: #fff;
+/* —— 面板内：缩放 —— */
+.al-zoom { display: flex; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--hair-soft); }
+.al-zoom button { flex: 1 1 0; height: 32px; border: 1px solid var(--hair); border-radius: 0; background: #fff;
   color: var(--ink-soft); font-size: 15px; line-height: 1; display: flex; align-items: center; justify-content: center; }
 .al-zoom button:hover { border-color: var(--accent); color: var(--accent); }
 
 .al-hint { position: fixed; right: 18px; bottom: 20px; z-index: 70; font-family: var(--mono); font-size: 10px;
-  letter-spacing: .1em; color: var(--muted); background: rgba(251, 250, 248, .8); border: 1px solid var(--hair-soft);
-  padding: 6px 11px; border-radius: 20px; backdrop-filter: blur(6px); }
+  letter-spacing: .1em; color: var(--muted); background: transparent; border: 1px solid transparent;
+  padding: 6px 11px; border-radius: 20px; backdrop-filter: none; }
 .al-admin { position: fixed; right: 18px; bottom: 58px; z-index: 70; text-decoration: none;
   font-family: var(--din); font-size: 12px; letter-spacing: .1em; color: var(--accent);
   border: 1px solid var(--accent); border-radius: 20px; padding: 6px 13px; background: rgba(251, 250, 248, .86); }
@@ -117,12 +128,12 @@
 
 /* —— 小屏 —— */
 @media (max-width: 760px) {
-  .al-hud { left: 10px; right: 10px; top: 64px; width: auto; padding: 10px 12px; }
+  .al-tab { left: 10px; top: 64px; }
+  .al-hud { left: 10px; right: 10px; top: 104px; width: auto; padding: 10px 12px; }
   .al-hud h1 { font-size: 19px; margin: 4px 0; }
   .al-chips { max-height: 56px; }
   .al-hint { display: none; }
   .al-admin { bottom: 66px; right: 10px; }
-  .al-zoom { left: 10px; bottom: 10px; }
   .al-lb { padding: 60px 12px 18px; }
   .al-lb-nav { width: 38px; height: 38px; font-size: 22px; }
   .al-lb-nav.prev { left: 4px; }

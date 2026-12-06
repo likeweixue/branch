@@ -101,8 +101,15 @@ $zp_album = ['photos' => $jsPhotos, 'isAdmin' => $isAdmin];
   </noscript>
 </main>
 
-<!-- 左上：相册信息与筛选 -->
-<section class="al-hud" id="alHud"<?= $photos ? '' : ' hidden' ?>>
+<!-- 左上：胶囊按钮，点开展开相册信息与筛选 -->
+<button class="al-tab" id="alTab" type="button" aria-controls="alHud" aria-expanded="false"<?= $photos ? '' : ' hidden' ?>>
+  <span class="al-tab-en">ALBUM</span>
+  <b>家族相册</b>
+  <span class="al-tab-n"><?= count($photos) ?></span>
+</button>
+
+<!-- 相册面板（默认收起） -->
+<section class="al-hud" id="alHud" hidden>
   <div class="al-hud-en">FAMILY ALBUM</div>
   <h1>家族相册</h1>
   <div class="al-hud-meta">
@@ -117,14 +124,14 @@ $zp_album = ['photos' => $jsPhotos, 'isAdmin' => $isAdmin];
       <button class="al-chip" data-year="<?= zp_h($y) ?>"><?= zp_h($y) ?> <?= $n ?></button>
     <?php endforeach; ?>
   </div>
-</section>
 
-<!-- 左下：缩放 -->
-<div class="al-zoom" id="alZoom"<?= $photos ? '' : ' hidden' ?>>
-  <button id="alOut" title="缩小（-）">−</button>
-  <button id="alFit" title="适屏（0）">⤢</button>
-  <button id="alIn" title="放大（+）">+</button>
-</div>
+  <!-- 缩放：并入相册面板 -->
+  <div class="al-zoom" id="alZoom">
+    <button id="alOut" title="缩小（-）">−</button>
+    <button id="alFit" title="适屏（0）">⤢</button>
+    <button id="alIn" title="放大（+）">+</button>
+  </div>
+</section>
 
 <div class="al-hint" id="alHint"<?= $photos ? '' : ' hidden' ?>>滚轮缩放 · 拖拽平移 · 点击放大</div>
 

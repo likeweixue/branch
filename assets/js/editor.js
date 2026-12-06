@@ -74,6 +74,15 @@
   var PARTNER_GAP = 14, PARTNER_OFF = NODE_W + PARTNER_GAP;
   var PAD = 90;
 
+  /* 竖排时人物卡变成窄高竖牌，尺寸需与样式、连线几何保持一致 */
+  function syncNodeSize() {
+    NODE_W = orient === 'vertical' ? 64 : 132;
+    NODE_H = orient === 'vertical' ? 128 : 56;
+    PARTNER_OFF = NODE_W + PARTNER_GAP;
+    document.body.setAttribute('data-orient', orient);
+  }
+  syncNodeSize();
+
   function toast(msg) {
     var t = document.getElementById('zpToast');
     t.textContent = msg; t.classList.add('on');
@@ -1277,6 +1286,7 @@
       if (o === orient && posMode === 'auto') return;
       orient = o;
       posMode = 'auto';
+      syncNodeSize();
       setLayoutState();
       document.querySelectorAll('#edOrient button').forEach(function (x) { x.classList.toggle('on', x.dataset.orient === orient); });
       autoLayout(); renderNodes(); renderLines(); fit();

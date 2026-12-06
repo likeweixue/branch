@@ -73,6 +73,7 @@ foreach ($quotes as $q) {
   <div class="pg-filter">
     <input type="search" id="pgSearch" class="pg-search" placeholder="搜索语录内容、讲述人…" autocomplete="off">
     <div class="pg-chips" id="pgChips">
+      <button class="pg-view" id="pgView" type="button" aria-pressed="false" title="切换卡片 / 列表">▤ 列表</button>
       <button class="pg-chip on" data-speaker="">全部 <?= count($quotes) ?></button>
       <?php foreach ($speakers as $name => $cnt): ?>
         <button class="pg-chip" data-speaker="<?= zp_h($name) ?>"><?= zp_h($name) ?> <?= $cnt ?></button>

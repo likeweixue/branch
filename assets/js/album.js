@@ -36,8 +36,21 @@
   var reflowTimer = 0;
 
   var hud = document.getElementById('alHud');
+  var tab = document.getElementById('alTab');
   var pctEl = document.getElementById('alPct');
   var blank = document.getElementById('alBlank');
+
+  /* 胶囊按钮：展开 / 收起相册面板 */
+  function setHud(open) {
+    if (!hud || !tab) return;
+    hud.hidden = !open;
+    tab.classList.toggle('on', open);
+    tab.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (!list.length) return;
+    userTouched = false;
+    defaultView();
+  }
+  if (tab) tab.addEventListener('click', function () { setHud(hud.hidden); });
 
   var HEAD = 18;         // 画布顶部留白
 

@@ -158,7 +158,7 @@ $zp_data = [
   <div class="zp-modal">
     <div class="m-head"><h3>登录 / 注册</h3><span class="x" id="zpLoginClose">✕</span></div>
     <div class="m-body">
-      <div class="zp-field"><label>用户名</label><input id="zpUser" type="text" placeholder="例如 admin"></div>
+      <div class="zp-field"><label>你的名字</label><input id="zpUser" type="text" placeholder="例如 admin"></div>
       <div class="zp-field"><label>密码（注册至少 6 位）</label><input id="zpPass" type="password" placeholder="••••••"></div>
       <div class="m-actions">
         <button class="zp-btn accent" id="zpLoginBtn">登录</button>

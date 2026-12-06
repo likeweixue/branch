@@ -25,7 +25,7 @@
 
 .pl-list { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 
-.pl-card { background: var(--card); border: 1px solid var(--card-line); border-radius: 14px;
+.pl-card { background: var(--card); border: 1px solid var(--card-line); border-radius: 0;
   padding: 18px 20px 16px; box-shadow: 0 6px 20px rgba(0,0,0,.04);
   transition: border-color .18s, box-shadow .18s, transform .18s; scroll-margin-top: 90px; }
 .pl-card:hover { border-color: rgba(255,117,0,.4); }
@@ -226,7 +226,7 @@ body.gv-locked { overflow: hidden; }.gv-sky.is-full .gv-sky-hud { left: 34px; to
 .gv-list-t span { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; color: var(--muted); font-weight: 400; }
 .gv-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 16px; }
 
-.gv-card { position: relative; background: var(--card); border: 1px solid var(--card-line); border-radius: 14px;
+.gv-card { position: relative; background: var(--card); border: 1px solid var(--card-line); border-radius: 0;
   padding: 18px 18px 16px; overflow: hidden; scroll-margin-top: 90px;
   box-shadow: 0 6px 20px rgba(0,0,0,.04); transition: border-color .18s, box-shadow .18s; }
 .gv-card:hover { border-color: rgba(255,117,0,.4); }
