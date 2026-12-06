@@ -68,7 +68,7 @@ notes_for() {
     $0 ~ "^## \\["v"\\]" { inside = 1; next }
     inside && /^## \[/ { exit }
     inside { print }
-  ' "$CHANGELOG" | sed -e '/^---$/d' -e '1{/^$/d}'
+  ' "$CHANGELOG" | awk 'NR == 1 && $0 == "" { next } $0 != "---" { print }'
 }
 
 all_versions() {
