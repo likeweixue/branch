@@ -33,6 +33,7 @@ $ed = [
 function ed_icon($name) {
     $p = [
         'select'   => '<path d="M3.6 2.4 12.4 8.2 8.6 9.2 6.9 13Z"/>',
+        'hand'     => '<path d="M5.2 7.2V4.5a1 1 0 0 1 2 0v2.3"/><path d="M7.2 6.6V3.7a1 1 0 0 1 2 0v2.9"/><path d="M9.2 6.8V4.6a1 1 0 0 1 2 0v4.1c0 2.5-1.5 4.3-3.8 4.3-1.5 0-2.5-.7-3.3-2.1L2.9 9a1 1 0 0 1 1.6-1.2l.7 1"/>',
         'link'     => '<circle cx="3.7" cy="12.3" r="1.9"/><circle cx="12.3" cy="3.7" r="1.9"/><path d="M5.2 10.8 10.8 5.2"/>',
         'cut'      => '<path d="M2.4 8h3.4M10.2 8h3.4"/><path d="M6.4 5.2 9.6 10.8M9.6 5.2 6.4 10.8"/>',
         'person-x' => '<circle cx="6.4" cy="5.4" r="2.5"/><path d="M1.9 13.5c0-2.5 2.1-4.1 4.5-4.1 1.4 0 2.7.5 3.5 1.5"/><path d="M10.4 12.6h3.9"/>',
@@ -77,7 +78,8 @@ function ed_icon($name) {
     <div class="ed-grp">
       <span class="ed-grp-t">模式</span>
       <div class="ed-seg" id="edModes">
-        <button type="button" class="ed-mode on" data-mode="move" title="点选人物 / 线条，拖动可移动"><?= ed_icon('select') ?>选择</button>
+        <button type="button" class="ed-mode on" data-mode="move" title="点选人物 / 线条，拖空白处框选，拖人物移动"><?= ed_icon('select') ?>选择</button>
+        <button type="button" class="ed-mode" data-mode="hand" title="抓手：拖动平移画布（也可按住空格）"><?= ed_icon('hand') ?>抓手</button>
         <button type="button" class="ed-mode" data-mode="link" title="依次点两个人，新建一根线"><?= ed_icon('link') ?>连线</button>
         <button type="button" class="ed-mode" data-mode="unlink" title="点线条直接断开"><?= ed_icon('cut') ?>删线</button>
         <button type="button" class="ed-mode" data-mode="delete" title="点人物删除"><?= ed_icon('person-x') ?>删人</button>
@@ -104,7 +106,7 @@ function ed_icon($name) {
   </div>
 </div>
 
-<div class="ed-hint" id="edHint">滚轮缩放、拖空白处平移、拖节点移动（自动吸附对齐）。点一个人物或一根线，右侧出设置面板：改颜色、改箭头、断开关系，或「新建连线」连到另一个人。</div>
+<div class="ed-hint" id="edHint">滚轮缩放；「选择」模式拖空白处框选多人，拖人物移动；按住空格或切到「抓手」平移画布。选中人物后拖四角小圆点可拉线连人；点连线可改颜色、箭头和虚实。</div>
 
 <div class="ed-stage" id="edStage">
   <div class="ed-world" id="edWorld">
@@ -135,6 +137,7 @@ function ed_icon($name) {
 <div class="zp-toast" id="zpToast"></div>
 
 <script>window.ZP_ED = <?= json_encode($ed, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
+<script src="<?= zp_asset('assets/js/select.js') ?>"></script>
 <script src="<?= zp_asset('assets/js/editor.js') ?>"></script>
 </body>
 </html>

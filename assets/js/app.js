@@ -250,7 +250,7 @@
       }
       var j = junctionOf(pid);
       if (!j) return;
-      gEdges.appendChild(edge(parentPath(j, pos[m.id]), c, arrowOf('parent', pid, m.id), 'link'));
+      gEdges.appendChild(edge(parentPath(j, pos[m.id]), c, arrowOf('parent', pid, m.id), 'link', edgeStyle(key).d));
     });
     // 配偶连线（去重）
     var drawn = {};
@@ -260,8 +260,9 @@
         var key = [m.id, sid].sort().join('|');
         if (drawn[key]) return;
         drawn[key] = true;
-        var c = edgeStyle(arrowKey('marriage', m.id, sid)).c || marriageColor;
-        gEdges.appendChild(edge(marriagePath(pos[m.id], pos[sid]), c, arrowOf('marriage', m.id, sid), 'link is-marriage'));
+        var stM = edgeStyle(arrowKey('marriage', m.id, sid));
+        var c = stM.c || marriageColor;
+        gEdges.appendChild(edge(marriagePath(pos[m.id], pos[sid]), c, arrowOf('marriage', m.id, sid), 'link is-marriage', stM.d));
       });
     });
     // 编辑器里手画的「自定义线」：不打乱辈分，只画一条弧
@@ -270,7 +271,7 @@
       var key = 'free:' + f.id;
       var c = edgeStyle(key).c || '#7a5af8';
       var st = edgeStyle(key);
-      gEdges.appendChild(edge(freePath(pos[f.from], pos[f.to]), c, st.a === 'to' || st.a === 'back' ? st.a : '', 'link is-free'));
+      gEdges.appendChild(edge(freePath(pos[f.from], pos[f.to]), c, st.a === 'to' || st.a === 'back' ? st.a : '', 'link is-free', st.d));
     });
 
     // 节点
@@ -309,12 +310,10 @@
     if (layoutMode === 'horizontal') {
       var dir = c.x >= j.x ? 1 : -1;
       var ex = c.x - dir * NODE_W / 2;
-      if (Math.abs(ex - j.x) < 34) return 'M' + j.x + ',' + j.y + ' L' + ex + ',' + c.y;
       var mx = j.x + (ex - j.x) / 2;
       return 'M' + j.x + ',' + j.y + ' H' + mx + ' V' + c.y + ' H' + ex;
     }
     var ey = c.y - NODE_H / 2;
-    if (Math.abs(ey - j.y) < 34) return 'M' + j.x + ',' + j.y + ' L' + c.x + ',' + ey;
     var my = j.y + (ey - j.y) / 2;
     return 'M' + j.x + ',' + j.y + ' V' + my + ' H' + c.x + ' V' + ey;
   }
@@ -376,12 +375,13 @@
   }
   markerCache = {};
 
-  function edge(d, color, arrow, cls) {
+  function edge(d, color, arrow, cls, dash) {
     var p = document.createElementNS(SVGNS, 'path');
     p.setAttribute('d', d);
     p.setAttribute('class', 'zp-link' + (cls ? ' ' + cls : ''));
     p.setAttribute('stroke', color);
-    if (cls && cls.indexOf('is-free') !== -1) p.setAttribute('stroke-dasharray', '7 4');
+    var dashed = dash === 'dash' || (dash === undefined && cls && cls.indexOf('is-free') !== -1);
+    if (dashed) p.setAttribute('stroke-dasharray', '7 4');
     if (arrow === 'to') p.setAttribute('marker-end', 'url(#' + markerId(color, 'end') + ')');
     else if (arrow === 'back') p.setAttribute('marker-start', 'url(#' + markerId(color, 'start') + ')');
     return p;
@@ -764,7 +764,7 @@
   function setupControls() {
     document.getElementById('zpFit').addEventListener('click', fit);
     var tg = document.getElementById('zpToggle');
-    if (tg) tg.textContent = layoutMode === 'horizontal' ? '⇄ 竖排' : '⇄ 横排';
+    if (tg) tg.title = layoutMode === 'horizontal' ? '切到竖排' : '切到横排';
     document.getElementById('zpReset').addEventListener('click', function () { view = { x: 0, y: 0, k: 1 }; view.k = 1; fit(); });
     var zo = document.getElementById('zpZoomOut'), zi = document.getElementById('zpZoomIn');
     if (zo) zo.addEventListener('click', function () { zoomBy(1 / 1.25); });
@@ -774,7 +774,7 @@
       layoutMode = layoutMode === 'horizontal' ? 'vertical' : 'horizontal';
       customMode = false;
       syncNodeSize();
-      this.textContent = layoutMode === 'horizontal' ? '⇄ 竖排' : '⇄ 横排';
+      this.title = layoutMode === 'horizontal' ? '切到竖排' : '切到横排';
       render();
     });
   }

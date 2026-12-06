@@ -145,7 +145,7 @@ $zp_data = [
   <button id="zpZoomOut" title="缩小">－</button>
   <button id="zpFit" title="整棵树塞进一屏">⤢</button>
   <button id="zpReset" title="重置缩放">⟳</button>
-  <button id="zpToggle" title="横排 / 竖排">⇄ 竖排</button>
+  <button id="zpToggle" title="横排 / 竖排">⇄</button>
 </div>
 
 <div class="zp-legend" id="zpLegend"></div>

@@ -812,7 +812,166 @@
     api('list_photos', {}, function (r) { if (r.ok) { photos = r.photos; renderPhotos(); } });
     api('list_lands', {}, function (r) { if (r.ok) { lands = r.lands; renderLands(); } });
     api('list_graves', {}, function (r) { if (r.ok) { graves = r.graves; renderGraves(); } });
+    giftReload();
   }
+
+  /* ---------- 礼尚往来 ---------- */
+  var GIFTS = { books: [], entries: [] };
+
+  function giftReload(cb) {
+    api('list_gifts', {}, function (r) {
+      if (r.ok) { GIFTS = r.gifts || { books: [], entries: [] }; renderGiftBooks(); renderGiftEntries(); }
+      if (cb) cb();
+    });
+  }
+
+  function fillGeBooks() {
+    var f = document.getElementById('geFilter');
+    var s = document.getElementById('ge_book');
+    if (!f || !s) return;
+    var keepF = f.value, keepS = s.value;
+    var opts = GIFTS.books.map(function (b) {
+      return '<option value="' + b.id + '">' + esc(b.name) + '（' + (b.type === 'out' ? '送礼' : '收礼') + '）</option>';
+    }).join('');
+    f.innerHTML = '<option value="">全部礼簿</option>' + opts;
+    s.innerHTML = opts;
+    if (keepF) f.value = keepF;
+    if (keepS) s.value = keepS;
+  }
+
+  function renderGiftBooks() {
+    var box = document.getElementById('giftBooks');
+    if (!box) return;
+    box.innerHTML = '';
+    if (!GIFTS.books.length) {
+      box.innerHTML = '<p class="ad-muted">还没有礼簿，点下面新建一本。</p>';
+      return;
+    }
+    GIFTS.books.forEach(function (b) {
+      var n = GIFTS.entries.filter(function (e) { return e.book_id === b.id; }).length;
+      var row = document.createElement('div');
+      row.className = 'gift-book';
+      row.innerHTML = '<b>' + esc(b.name) + '</b>' +
+        '<span class="g-type ' + (b.type === 'out' ? 'out' : 'in') + '">' + (b.type === 'out' ? '送礼' : '收礼') + '</span>' +
+        (b.note ? '<span class="ad-muted">' + esc(b.note) + '</span>' : '') +
+        '<span class="g-n">' + n + ' 条</span>' +
+        '<span class="ad-act" data-gedit="' + b.id + '">编辑</span>' +
+        '<span class="ad-act del" data-gdel="' + b.id + '">删除</span>';
+      row.querySelector('[data-gedit]').addEventListener('click', function () { openGiftBook(b.id); });
+      row.querySelector('[data-gdel]').addEventListener('click', function () {
+        if (!confirm('删除礼簿会连同里面的记录一起删除，确定？')) return;
+        api('delete_gift_book', { id: b.id }, function (r) {
+          if (r.ok) { toast('礼簿已删除'); giftReload(); } else toast(r.msg || '删除失败');
+        });
+      });
+      box.appendChild(row);
+    });
+    fillGeBooks();
+  }
+
+  function renderGiftEntries() {
+    var tb = document.getElementById('giftEntries');
+    if (!tb) return;
+    var filter = (document.getElementById('geFilter') || {}).value || '';
+    var list = GIFTS.entries.filter(function (e) { return !filter || e.book_id === filter; })
+      .sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
+    tb.innerHTML = list.map(function (e) {
+      return '<tr><td>' + esc(e.name) + '</td><td>' + esc(e.gift || '—') + '</td><td>' + esc(e.address || '—') +
+        '</td><td>' + esc(e.date || '—') + '</td><td>' + esc(e.note || '—') +
+        '</td><td><span class="ad-act" data-geedit="' + e.id + '">编辑</span><span class="ad-act del" data-gedel="' + e.id + '">删除</span></td></tr>';
+    }).join('') || '<tr><td colspan="6" class="ad-muted">还没有记录</td></tr>';
+    tb.querySelectorAll('[data-geedit]').forEach(function (x) {
+      x.addEventListener('click', function () { openGiftEntry(x.dataset.geedit); });
+    });
+    tb.querySelectorAll('[data-gedel]').forEach(function (x) {
+      x.addEventListener('click', function () {
+        if (!confirm('删除这条记录？')) return;
+        api('delete_gift_entry', { id: x.dataset.gedel }, function (r) {
+          if (r.ok) { toast('已删除'); giftReload(); } else toast(r.msg || '删除失败');
+        });
+      });
+    });
+    var cnt = document.getElementById('geCount');
+    if (cnt) cnt.textContent = '共 ' + list.length + ' 条';
+  }
+
+  function openGiftBook(id) {
+    var b = id ? GIFTS.books.filter(function (x) { return x.id === id; })[0] : null;
+    document.getElementById('gb_id').value = b ? b.id : '';
+    document.getElementById('gb_name').value = b ? b.name : '';
+    document.getElementById('gb_type').value = b ? (b.type || 'in') : 'in';
+    document.getElementById('gb_note').value = b ? (b.note || '') : '';
+    document.getElementById('giftBookForm').style.display = 'grid';
+  }
+
+  function openGiftEntry(id) {
+    var e = id ? GIFTS.entries.filter(function (x) { return x.id === id; })[0] : null;
+    fillGeBooks();
+    document.getElementById('ge_id').value = e ? e.id : '';
+    document.getElementById('ge_book').value = e ? e.book_id : (document.getElementById('geFilter').value || (GIFTS.books[0] || {}).id || '');
+    document.getElementById('ge_name').value = e ? e.name : '';
+    document.getElementById('ge_gift').value = e ? (e.gift || '') : '';
+    document.getElementById('ge_address').value = e ? (e.address || '') : '';
+    document.getElementById('ge_date').value = e ? (e.date || '') : new Date().toISOString().slice(0, 10);
+    document.getElementById('ge_note').value = e ? (e.note || '') : '';
+    document.getElementById('giftEntryForm').style.display = 'grid';
+  }
+
+  var gp = document.getElementById('giftsPublic');
+  if (gp) {
+    gp.addEventListener('change', function () {
+      var on = gp.checked;
+      api('save_settings', { gifts_public: on ? 1 : 0 }, function (r) {
+        if (r.ok) { toast(on ? '已设为所有人可见' : '已设为仅管理员可见'); if (STATE.settings) STATE.settings.gifts_public = on; }
+        else { gp.checked = !on; toast(r.msg || '保存失败'); }
+      });
+    });
+  }
+  var gbAdd = document.getElementById('gbAdd');
+  if (gbAdd) gbAdd.addEventListener('click', function () { openGiftBook(null); });
+  var gbCancel = document.getElementById('gbCancel');
+  if (gbCancel) gbCancel.addEventListener('click', function () { document.getElementById('giftBookForm').style.display = 'none'; });
+  var gbSave = document.getElementById('gbSave');
+  if (gbSave) gbSave.addEventListener('click', function () {
+    var data = {
+      id: document.getElementById('gb_id').value,
+      name: document.getElementById('gb_name').value.trim(),
+      type: document.getElementById('gb_type').value,
+      note: document.getElementById('gb_note').value.trim()
+    };
+    if (!data.name) { toast('请填写礼簿名称'); return; }
+    api('save_gift_book', data, function (r) {
+      if (r.ok) { toast('礼簿已保存'); document.getElementById('giftBookForm').style.display = 'none'; giftReload(); }
+      else toast(r.msg || '保存失败');
+    });
+  });
+  var geAdd = document.getElementById('geAdd');
+  if (geAdd) geAdd.addEventListener('click', function () {
+    if (!GIFTS.books.length) { toast('请先新建一本礼簿'); return; }
+    openGiftEntry(null);
+  });
+  var geCancel = document.getElementById('geCancel');
+  if (geCancel) geCancel.addEventListener('click', function () { document.getElementById('giftEntryForm').style.display = 'none'; });
+  var geSave = document.getElementById('geSave');
+  if (geSave) geSave.addEventListener('click', function () {
+    var data = {
+      id: document.getElementById('ge_id').value,
+      book_id: document.getElementById('ge_book').value,
+      name: document.getElementById('ge_name').value.trim(),
+      gift: document.getElementById('ge_gift').value.trim(),
+      address: document.getElementById('ge_address').value.trim(),
+      date: document.getElementById('ge_date').value.trim(),
+      note: document.getElementById('ge_note').value.trim()
+    };
+    if (!data.book_id) { toast('请选择礼簿'); return; }
+    if (!data.name) { toast('请填写姓名'); return; }
+    api('save_gift_entry', data, function (r) {
+      if (r.ok) { toast('记录已保存'); document.getElementById('giftEntryForm').style.display = 'none'; giftReload(); }
+      else toast(r.msg || '保存失败');
+    });
+  });
+  var geFilter = document.getElementById('geFilter');
+  if (geFilter) geFilter.addEventListener('change', renderGiftEntries);
 
   /* ---------- 续谱审核 ---------- */
   document.querySelectorAll('[data-approve]').forEach(function (b) {

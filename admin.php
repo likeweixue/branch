@@ -90,7 +90,14 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   table.ad-t th{color:var(--muted);font-weight:600;font-family:var(--mono);font-size:10px;letter-spacing:.1em;}
   .ad-act{color:var(--accent);cursor:pointer;margin-right:10px;}
   .ad-act.del{color:#e5484d;}
-  .ad-form{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:8px;background:var(--bg);padding:18px;border-radius:10px;}
+  .ad-form{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:8px;background:var(--bg);padding:18px;border-radius:0;}
+  .gift-book{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--hair-soft);background:#fff;margin-bottom:8px;}
+  .gift-book b{font-size:13px;}
+  .gift-book .g-type{font-family:var(--mono);font-size:10px;padding:1px 7px;border:1px solid var(--hair);}
+  .gift-book .g-type.in{color:#2f9e44;border-color:#b7e4c7;}
+  .gift-book .g-type.out{color:#c92a2a;border-color:#ffc9c9;}
+  .gift-book .g-n{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--muted);}
+  .gift-book .ad-act{margin-left:10px;}
   .ad-form .full{grid-column:1 / -1;}
   .ad-form label{font-size:12px;font-weight:600;color:var(--ink-soft);display:block;margin-bottom:5px;}
   .ad-form input,.ad-form select,.ad-form textarea{font:inherit;font-size:13px;padding:9px 11px;border:1px solid var(--hair);border-radius:8px;background:#fff;color:var(--ink);width:100%;outline:none;}
@@ -110,11 +117,11 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   /* 续谱审核 */
   .ad-badge{display:inline-block;min-width:16px;padding:0 5px;height:16px;line-height:16px;border-radius:8px;
     background:var(--accent);color:#fff;font-size:10px;font-family:var(--din);margin-left:2px;text-align:center;}
-  .ad-sub{border:1px solid var(--hair);border-radius:10px;padding:16px;margin-bottom:14px;background:var(--bg);}
+  .ad-sub{border:1px solid var(--hair);border-radius:0;padding:16px;margin-bottom:14px;background:var(--bg);}
   .ad-sub-head{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px;font-size:14px;}
   .ad-sub-note{margin:0 0 10px;font-size:12px;color:var(--ink-soft);background:#fff;border-left:2px solid var(--accent);
     padding:8px 10px;border-radius:0 6px 6px 0;line-height:1.7;white-space:pre-wrap;}
-  .ad-diff{background:#fff;border-radius:8px;}
+  .ad-diff{background:#fff;border-radius:0;}
   .ad-diff-k{color:var(--muted);font-size:12px;white-space:nowrap;width:104px;}
   .ad-diff-old{color:var(--muted);}
   .ad-diff-new{color:var(--ink);font-weight:600;}
@@ -134,7 +141,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   /* 连线类型编辑器 */
   .ad-lines{display:flex;flex-direction:column;gap:10px;margin:14px 0 6px;}
   .ad-line-row{display:grid;grid-template-columns:52px minmax(140px,1fr) 180px 96px 40px;gap:10px;align-items:center;
-    background:var(--bg);border:1px solid var(--hair-soft);border-radius:9px;padding:9px 12px;}
+    background:var(--bg);border:1px solid var(--hair-soft);border-radius:0;padding:9px 12px;}
   .ad-line-row input[type=color]{width:44px;height:30px;border:0;border-radius:6px;background:none;padding:0;}
   .ad-line-row input[type=text]{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--hair);
     border-radius:7px;background:#fff;color:var(--ink);outline:none;width:100%;}
@@ -146,7 +153,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   /* 土地流转 */
   .ad-hist{display:flex;flex-direction:column;gap:10px;}
   .ad-hist-row{display:grid;grid-template-columns:96px 150px minmax(120px,1fr) minmax(140px,1.4fr) 34px;gap:8px;align-items:center;
-    background:#fff;border:1px solid var(--hair-soft);border-radius:9px;padding:9px 11px;}
+    background:#fff;border:1px solid var(--hair-soft);border-radius:0;padding:9px 11px;}
   .ad-hist-row input,.ad-hist-row select{font:inherit;font-size:12.5px;padding:7px 9px;border:1px solid var(--hair);
     border-radius:7px;background:#fff;color:var(--ink);outline:none;width:100%;}
   .ad-hist-row .h-to{max-height:74px;overflow:auto;border:1px solid var(--hair);border-radius:7px;padding:5px 7px;background:#fff;}
@@ -189,6 +196,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
     <button data-tab="zb">字辈与排列</button>
     <button data-tab="lines">连线类型</button>
     <button data-tab="users">用户管理</button>
+    <button data-tab="gifts">礼尚往来</button>
     <button data-tab="quotes">语录管理</button>
     <button data-tab="history">历史管理</button>
     <button data-tab="album">相册管理</button>
@@ -428,6 +436,59 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
     </table>
   </section>
 
+  <!-- 礼尚往来 -->
+  <section class="ad-panel" id="tab-gifts">
+    <h2>礼尚往来</h2>
+    <div class="ad-row">
+      <label class="ad-check" style="display:flex;align-items:center;gap:8px">
+        <input type="checkbox" id="giftsPublic" <?= !empty($settings['gifts_public']) ? 'checked' : '' ?>>
+        <span>对所有人可见（关闭时仅管理员能在导航看到）</span>
+      </label>
+      <a class="zp-btn ghost ad-top" href="gifts.php" target="_blank" style="text-decoration:none">打开页面 ↗</a>
+    </div>
+    <div class="ad-sub">
+      <h3>礼簿</h3>
+      <p class="ad-muted" style="margin:0 0 10px">收礼、送礼分开建簿；每个礼簿下记来礼人、礼品、地址与备注。</p>
+      <div id="giftBooks"></div>
+      <div class="ad-form" id="giftBookForm" style="display:none">
+        <input type="hidden" id="gb_id">
+        <div><label>礼簿名称 *</label><input id="gb_name" placeholder="如：2026 婚礼 · 收礼"></div>
+        <div><label>类型</label><select id="gb_type"><option value="in">收礼</option><option value="out">送礼</option></select></div>
+        <div class="full"><label>备注</label><input id="gb_note" placeholder="可留空"></div>
+        <div class="full" style="display:flex;gap:10px;justify-content:flex-end">
+          <button class="zp-btn ghost" id="gbCancel">取消</button>
+          <button class="zp-btn accent" id="gbSave">保存礼簿</button>
+        </div>
+      </div>
+      <button class="zp-btn accent" id="gbAdd" style="margin-top:12px">+ 新建礼簿</button>
+    </div>
+    <div class="ad-sub">
+      <h3>随礼记录</h3>
+      <div class="ad-row">
+        <select id="geFilter" style="max-width:280px"></select>
+        <span class="ad-muted" id="geCount"></span>
+      </div>
+      <table class="ad-t">
+        <thead><tr><th>姓名</th><th>礼品 / 礼金</th><th>地址</th><th>日期</th><th>备注</th><th>操作</th></tr></thead>
+        <tbody id="giftEntries"></tbody>
+      </table>
+      <div class="ad-form" id="giftEntryForm" style="display:none">
+        <input type="hidden" id="ge_id">
+        <div><label>礼簿 *</label><select id="ge_book"></select></div>
+        <div><label>姓名 *</label><input id="ge_name" placeholder="来礼人 / 收礼人"></div>
+        <div><label>礼品 / 礼金</label><input id="ge_gift" placeholder="如：现金 500 / 两瓶酒"></div>
+        <div><label>地址</label><input id="ge_address" placeholder="村 / 小区 / 城市"></div>
+        <div><label>日期</label><input id="ge_date" placeholder="2026-12-07"></div>
+        <div class="full"><label>备注</label><input id="ge_note" placeholder="可留空"></div>
+        <div class="full" style="display:flex;gap:10px;justify-content:flex-end">
+          <button class="zp-btn ghost" id="geCancel">取消</button>
+          <button class="zp-btn accent" id="geSave">保存记录</button>
+        </div>
+      </div>
+      <button class="zp-btn accent" id="geAdd" style="margin-top:12px">+ 添加记录</button>
+    </div>
+  </section>
+
   <!-- 语录管理 -->
   <section class="ad-panel" id="tab-quotes">
     <h2>语录管理</h2>
@@ -628,6 +689,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
 <div class="zp-toast" id="zpToast"></div>
 
 <script>window.ZP_ADMIN = <?= json_encode($zp_admin, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
+<script src="<?= zp_asset('assets/js/select.js') ?>"></script>
 <script src="<?= zp_asset('assets/js/admin.js') ?>"></script>
 </body>
 </html>

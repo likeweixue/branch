@@ -76,7 +76,7 @@
 
 /* 点标注后弹出的地块卡 */
 .pl-pop { position: absolute; left: 16px; bottom: 16px; z-index: 9; width: min(320px, calc(100% - 32px));
-  background: var(--card); border: 1px solid var(--card-line); border-radius: 13px; padding: 15px 16px 14px;
+  background: var(--card); border: 1px solid var(--card-line); border-radius: 0; padding: 15px 16px 14px;
   box-shadow: 0 18px 44px rgba(0,0,0,.16); }
 .pl-pop-x { position: absolute; right: 9px; top: 8px; background: none; border: 0; color: var(--muted);
   font-size: 13px; line-height: 1; padding: 4px; }
@@ -129,7 +129,7 @@
 .gv-legend .gv-dot { background: #2b2f36; box-shadow: 0 0 calc(6px * var(--s)) calc(1px * var(--s)) rgba(40,60,120,calc(var(--s) * .5)); }
 
 /* 星空 */
-.gv-sky { position: relative; height: min(72vh, 620px); border-radius: 16px; overflow: hidden;
+.gv-sky { position: relative; height: min(72vh, 620px); border-radius: 0; overflow: hidden;
   background: radial-gradient(120% 110% at 70% 8%, #141a2c 0%, #0a0d16 46%, #05070c 100%);
   box-shadow: 0 18px 50px rgba(0,0,0,.28); }
 
@@ -169,7 +169,7 @@ body.gv-locked { overflow: hidden; }.gv-sky.is-full .gv-sky-hud { left: 34px; to
 
 .gv-tip { position: absolute; z-index: 8; pointer-events: none; opacity: 0; transform: translateY(4px);
   transition: opacity .14s, transform .14s; max-width: 260px;
-  background: rgba(12,16,26,.94); border: 1px solid rgba(255,255,255,.14); border-radius: 10px;
+  background: rgba(12,16,26,.94); border: 1px solid rgba(255,255,255,.14); border-radius: 0;
   padding: 10px 13px; color: #e9edf5; font-size: 12.5px; line-height: 1.7;
   box-shadow: 0 12px 34px rgba(0,0,0,.5); backdrop-filter: blur(6px); }
 .gv-tip.on { opacity: 1; transform: none; }
@@ -179,7 +179,7 @@ body.gv-locked { overflow: hidden; }.gv-sky.is-full .gv-sky-hud { left: 34px; to
 
 /* 选中详情：星空与地图两屏共用，固定在右下角 */
 .gv-detail { position: fixed; right: 24px; bottom: 24px; z-index: 960; width: min(340px, calc(100% - 48px));
-  background: rgba(12,16,26,.94); border: 1px solid rgba(255,255,255,.14); border-radius: 14px;
+  background: rgba(12,16,26,.94); border: 1px solid rgba(255,255,255,.14); border-radius: 0;
   padding: 16px 16px 14px; color: #e9edf5; box-shadow: 0 20px 50px rgba(0,0,0,.5);
   backdrop-filter: blur(8px); max-height: calc(100vh - 120px); overflow-y: auto; }
 .gv-detail[hidden] { display: none; }
@@ -215,7 +215,7 @@ body.gv-locked { overflow: hidden; }.gv-sky.is-full .gv-sky-hud { left: 34px; to
   border-color: rgba(255,255,255,.72); color: #fff; background: rgba(255,255,255,.18);
 }
 .gv-exit-map { position: fixed; right: 18px; top: 16px; z-index: 12; }
-.gv-map { height: min(64vh, 560px); border-radius: 16px; overflow: hidden; }
+.gv-map { height: min(64vh, 560px); border-radius: 0; overflow: hidden; }
 .gv-map-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 10px;
   font-family: var(--mono); font-size: 10px; letter-spacing: .08em; color: var(--muted); flex-wrap: wrap; gap: 8px; }
 

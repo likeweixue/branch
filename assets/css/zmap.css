@@ -3,7 +3,7 @@
  * 底图四种：plain 素白 / gaode 高德原色 / atlas 离线自绘 / none 坐标纸
  * ========================================================================== */
 .zmap{position:relative;overflow:hidden;background:#ececee;cursor:grab;
-  border-radius:12px;border:1px solid var(--hair);user-select:none;
+  border-radius:0;border:1px solid var(--hair);user-select:none;
   touch-action:none;}
 .zmap.grabbing{cursor:grabbing;}
 .zmap[data-theme="dark"]{background:#080d15;border-color:rgba(255,255,255,.12);}

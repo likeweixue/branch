@@ -30,6 +30,7 @@ function zp_nav_items() {
         'history' => '历史',
         'land'    => '土地',
         'grave'   => '坟茔',
+        'gifts'   => '礼尚往来',
         'submit'  => '续谱',
     ];
 }
@@ -59,6 +60,7 @@ function zp_render_header($cur, $settings, $active = 'tree', $opt = []) {
   <a class="zp-brand" href="index.php" style="text-decoration:none;color:inherit"><b>宗谱</b><span><?= zp_h($sub) ?></span></a>
   <nav class="zp-nav">
     <?php foreach (zp_nav_items() as $k => $label): ?>
+      <?php if ($k === 'gifts' && !$isAdmin && empty($settings['gifts_public'])) continue; ?>
       <a href="<?= $k === 'tree' ? 'index.php' : zp_h($k . '.php') ?>"<?= $k === $active ? ' class="on"' : '' ?>><?= zp_h($label) ?></a>
     <?php endforeach; ?>
   </nav>
@@ -76,9 +78,6 @@ function zp_render_header($cur, $settings, $active = 'tree', $opt = []) {
     <?php else: ?>
       <a class="zp-btn accent" href="index.php">登录 / 注册</a>
     <?php endif; ?>
-  <?php endif; ?>
-  <?php if ($showTag && $zb): ?>
-    <span class="zp-tag">字辈 <?= count($zb) ?> 字 · <?= zp_h($zb[0]) ?>→<?= zp_h(end($zb)) ?></span>
   <?php endif; ?>
 </header>
     <?php

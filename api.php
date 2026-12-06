@@ -7,6 +7,7 @@ require_once __DIR__ . '/core/storage.php';
 require_once __DIR__ . '/core/auth.php';
 require_once __DIR__ . '/core/seed.php';
 require_once __DIR__ . '/core/submissions.php';
+require_once __DIR__ . '/core/gifts.php';
 
 zp_ensure_seed();
 
@@ -211,6 +212,9 @@ switch ($action) {
         $bio = trim($in['bio'] ?? '');
         $avatar = zp_clean_url($in['avatar'] ?? '');
         $order = (int) ($in['order'] ?? 1);
+        $oldMember = $isNew ? null : zp_member_by_id($members, $id);
+        $note = array_key_exists('note', $in) ? mb_substr(trim((string) $in['note']), 0, 200) : (string) ($oldMember['note'] ?? '');
+        $dead = array_key_exists('dead', $in) ? !empty($in['dead']) : !empty($oldMember['dead']);
         // 与父母的连线类型（取自定义关系线里的 id，空 = 用默认父/母线）
         $link_type = preg_replace('/[^\w\-]/', '', (string) ($in['link_type'] ?? ''));
         $validTypes = array_column(zp_line_types(zp_load_json(SETTINGS_FILE, zp_default_settings())), 'id');
@@ -242,6 +246,8 @@ switch ($action) {
             'death'      => $death ?: null,
             'bio'        => $bio,
             'avatar'     => $avatar,
+            'note'       => $note,
+            'dead'       => $dead,
             'link_type'  => $link_type,
             'father_id'  => $father_id,
             'mother_id'  => $mother_id,
@@ -250,6 +256,7 @@ switch ($action) {
         ];
 
         // 写回成员列表
+        if (!$isNew && $oldMember && isset($oldMember['pos'])) $member['pos'] = $oldMember['pos'];
         if ($isNew) {
             $members[] = $member;
         } else {
@@ -405,6 +412,9 @@ switch ($action) {
         }
         if (isset($in['theme'])) {
             $settings['theme'] = $in['theme'];
+        }
+        if (isset($in['gifts_public'])) {
+            $settings['gifts_public'] = !empty($in['gifts_public']);
         }
         zp_save_json(SETTINGS_FILE, $settings);
         zp_json(['ok' => true]);
@@ -862,6 +872,114 @@ switch ($action) {
         zp_json(['ok' => true]);
         break;
 
+    /* ============ 礼尚往来：礼簿与随礼记录 ============ */
+    case 'list_gifts': {
+        $settings = zp_load_json(SETTINGS_FILE, zp_default_settings());
+        if (!zp_gifts_viewable($settings)) zp_json(['ok' => false, 'msg' => '需要管理员权限'], 403);
+        zp_json(['ok' => true, 'gifts' => zp_gifts_load()]);
+        break;
+    }
+
+    case 'save_gift_book': {
+        require_post();
+        require_admin();
+        $in = zp_input();
+        $name = trim((string) ($in['name'] ?? ''));
+        if ($name === '') zp_json(['ok' => false, 'msg' => '礼簿名称不能为空'], 400);
+        $type = ($in['type'] ?? 'in') === 'out' ? 'out' : 'in';
+        $note = mb_substr(trim((string) ($in['note'] ?? '')), 0, 120);
+
+        $d = zp_gifts_load();
+        $id = trim((string) ($in['id'] ?? ''));
+        $isNew = ($id === '' || zp_gifts_book($d, $id) === null);
+        if ($isNew) {
+            $id = zp_next_id($d['books'], 'gb');
+            $d['books'][] = [
+                'id' => $id, 'name' => mb_substr($name, 0, 40), 'type' => $type,
+                'note' => $note, 'created' => date('Y-m-d H:i:s'),
+            ];
+        } else {
+            foreach ($d['books'] as &$b) {
+                if ($b['id'] === $id) {
+                    $b['name'] = mb_substr($name, 0, 40);
+                    $b['type'] = $type;
+                    $b['note'] = $note;
+                    break;
+                }
+            }
+            unset($b);
+        }
+        zp_save_json(GIFTS_FILE, $d);
+        zp_json(['ok' => true, 'id' => $id]);
+        break;
+    }
+
+    case 'delete_gift_book': {
+        require_post();
+        require_admin();
+        $in = zp_input();
+        $id = trim((string) ($in['id'] ?? ''));
+        if ($id === '') zp_json(['ok' => false, 'msg' => '缺少 id'], 400);
+        $d = zp_gifts_load();
+        $d['books'] = array_values(array_filter($d['books'], fn($b) => ($b['id'] ?? '') !== $id));
+        $d['entries'] = array_values(array_filter($d['entries'], fn($e) => ($e['book_id'] ?? '') !== $id));
+        zp_save_json(GIFTS_FILE, $d);
+        zp_json(['ok' => true]);
+        break;
+    }
+
+    case 'save_gift_entry': {
+        require_post();
+        require_admin();
+        $in = zp_input();
+        $d = zp_gifts_load();
+        $bookId = trim((string) ($in['book_id'] ?? ''));
+        if (!zp_gifts_book($d, $bookId)) zp_json(['ok' => false, 'msg' => '请选择礼簿'], 400);
+        $name = trim((string) ($in['name'] ?? ''));
+        if ($name === '') zp_json(['ok' => false, 'msg' => '请填写来礼人姓名'], 400);
+
+        $row = [
+            'book_id' => $bookId,
+            'name'    => mb_substr($name, 0, 40),
+            'gift'    => mb_substr(trim((string) ($in['gift'] ?? '')), 0, 80),
+            'address' => mb_substr(trim((string) ($in['address'] ?? '')), 0, 120),
+            'note'    => mb_substr(trim((string) ($in['note'] ?? '')), 0, 160),
+            'date'    => mb_substr(trim((string) ($in['date'] ?? '')), 0, 20),
+        ];
+        $id = trim((string) ($in['id'] ?? ''));
+        $found = false;
+        foreach ($d['entries'] as &$e) {
+            if ($e['id'] === $id) {
+                $row['id'] = $id;
+                $e = $row;
+                $found = true;
+                break;
+            }
+        }
+        unset($e);
+        if (!$found) {
+            $row = ['id' => zp_next_id($d['entries'], 'ge')] + $row;
+            $row['created'] = date('Y-m-d H:i:s');
+            $d['entries'][] = $row;
+        }
+        zp_save_json(GIFTS_FILE, $d);
+        zp_json(['ok' => true, 'id' => $row['id']]);
+        break;
+    }
+
+    case 'delete_gift_entry': {
+        require_post();
+        require_admin();
+        $in = zp_input();
+        $id = trim((string) ($in['id'] ?? ''));
+        if ($id === '') zp_json(['ok' => false, 'msg' => '缺少 id'], 400);
+        $d = zp_gifts_load();
+        $d['entries'] = array_values(array_filter($d['entries'], fn($e) => ($e['id'] ?? '') !== $id));
+        zp_save_json(GIFTS_FILE, $d);
+        zp_json(['ok' => true]);
+        break;
+    }
+
     /* ============ 本地上传图片（管理员，仅图片） ============ */
     case 'upload_image':
         require_post();
@@ -946,6 +1064,8 @@ switch ($action) {
                 'birth'      => trim($m['birth'] ?? ''),
                 'death'      => trim($m['death'] ?? '') ?: null,
                 'bio'        => trim($m['bio'] ?? ''),
+                'note'       => mb_substr(trim((string) ($m['note'] ?? '')), 0, 200),
+                'dead'       => !empty($m['dead']),
                 'avatar'     => zp_clean_url($m['avatar'] ?? ''),
                 'link_type'  => preg_replace('/[^\w\-]/', '', (string) ($m['link_type'] ?? '')),
                 'father_id'  => (!empty($m['father_id']) && isset($byId[$m['father_id']])) ? $m['father_id'] : null,
@@ -986,6 +1106,8 @@ switch ($action) {
                 if (preg_match('/^#([0-9a-f]{3}|[0-9a-f]{6})$/', $c)) $row['c'] = $c;
                 $a = (string) ($v['a'] ?? '');
                 if (in_array($a, ['to', 'back'], true)) $row['a'] = $a;
+                $d = (string) ($v['d'] ?? '');
+                if (in_array($d, ['dash', 'solid'], true)) $row['d'] = $d;
                 if ($row) $styles[$k] = $row;
             }
             $settings['edge_styles'] = $styles ?: new stdClass();

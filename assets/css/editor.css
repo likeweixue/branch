@@ -46,17 +46,24 @@
   position: fixed; left: 16px; right: 16px; bottom: 14px; z-index: 25;
   font-size: 11.5px; color: var(--muted); font-family: var(--mono); line-height: 1.7;
   background: rgba(255,255,255,.86); border: 1px solid var(--hair, #e4dfd4);
-  border-radius: 8px; padding: 7px 12px; pointer-events: none;
+  border-radius: 0; padding: 7px 12px; pointer-events: none;
 }
 
 .ed-stage {
   position: absolute; left: 0; right: 0; top: 104px; bottom: 0; overflow: hidden;
-  cursor: grab;
+  cursor: default;
   background-color: #f4f1ea;
   background-image: radial-gradient(rgba(0,0,0,.07) 1px, transparent 1px);
   background-size: 22px 22px;
 }
+.ed-stage.hand { cursor: grab; }
 .ed-stage.panning { cursor: grabbing; }
+
+.ed-marquee {
+  position: absolute; z-index: 30; pointer-events: none;
+  border: 1px solid var(--accent, #ff7500);
+  background: rgba(255, 117, 0, .08);
+}
 
 .ed-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; width: 1px; height: 1px; }
 
@@ -73,14 +80,78 @@
   position: absolute; width: 132px;
   background: #fff; border: 1.5px solid var(--hair, #e4dfd4); border-radius: 0;
   padding: 9px 11px; box-shadow: 0 6px 18px rgba(0,0,0,.08);
-  cursor: grab; user-select: none; box-sizing: border-box;
+  cursor: move; user-select: none; box-sizing: border-box;
   transition: border-color .12s, box-shadow .12s;
 }
+body[data-mode="hand"] .ed-node { cursor: grab; }
 .ed-node:hover { border-color: var(--accent, #ff7500); }
 .ed-node.dragging { cursor: grabbing; box-shadow: 0 10px 26px rgba(0,0,0,.16); z-index: 5; }
 .ed-node.pending { border-color: var(--accent, #ff7500); box-shadow: 0 0 0 3px rgba(255,117,0,.18); }
 .ed-node.sel { border-color: var(--accent, #ff7500); box-shadow: 0 0 0 3px rgba(255,117,0,.16), 0 8px 22px rgba(0,0,0,.12); }
 .ed-node.self { border-color: var(--accent, #ff7500); }
+
+/* 选中人物四周的连接手柄 */
+.ed-handle {
+  position: absolute; width: 10px; height: 10px; border-radius: 50%;
+  background: #fff; border: 1.5px solid var(--accent, #ff7500); z-index: 6;
+  cursor: crosshair;
+}
+.ed-handle[data-dir="n"] { left: 50%; top: -6px; margin-left: -5px; }
+.ed-handle[data-dir="s"] { left: 50%; bottom: -6px; margin-left: -5px; }
+.ed-handle[data-dir="w"] { top: 50%; left: -6px; margin-top: -5px; }
+.ed-handle[data-dir="e"] { top: 50%; right: -6px; margin-top: -5px; }
+.ed-handle:hover { background: var(--accent, #ff7500); }
+
+/* 属性面板里就地改名 */
+.ed-pn-name { cursor: text; border-bottom: 1px dashed transparent; }
+.ed-pn-name:hover { border-bottom-color: var(--hair, #e4dfd4); }
+.ed-name-input {
+  font: inherit; font-size: 13px; padding: 3px 7px; width: 100%;
+  border: 1px solid var(--accent, #ff7500); border-radius: 0;
+  background: #fff; color: var(--ink); outline: none; box-sizing: border-box;
+}
+
+/* 面板头部：性别可直接切换 */
+.ed-gender {
+  border: 0; background: none; padding: 0 1px; font: inherit; font-size: 11.5px;
+  color: var(--muted, #9a9183); cursor: pointer;
+}
+.ed-gender.on { color: var(--ink); font-weight: 600; border-bottom: 1.5px solid var(--accent, #ff7500); }
+.ed-gsep { color: var(--hair, #e4dfd4); margin: 0 3px; }
+.ed-pmeta { margin-left: 4px; }
+.ed-pz { margin-top: 5px; }
+.ed-pz-add, .ed-pz-btn {
+  border: 1px dashed var(--hair, #e4dfd4); background: none; padding: 2px 8px;
+  font: inherit; font-size: 11px; color: var(--muted, #9a9183); cursor: pointer;
+}
+.ed-pz-add:hover, .ed-pz-btn:hover { border-color: var(--accent, #ff7500); color: var(--accent); }
+.ed-pz-btn { border-style: solid; }
+.ed-zibei-input { width: 110px !important; margin-top: 3px; }
+
+/* 已故标记 / 备注 / 胶囊开关 */
+.ed-dead-mark {
+  font-family: var(--mono); font-size: 9px; line-height: 1.5; color: #c92a2a;
+  border: 1px solid #ffc9c9; padding: 0 3px; align-self: flex-start;
+}
+body[data-orient="vertical"] .ed-dead-mark { margin-top: 4px; }
+.ed-note-in {
+  width: 100%; min-height: 58px; resize: vertical; box-sizing: border-box;
+  border: 1px solid var(--hair, #e4dfd4); border-radius: 0; background: #fff;
+  padding: 8px 10px; font: inherit; font-size: 12.5px; color: var(--ink); outline: none;
+}
+.ed-note-in:focus { border-color: var(--accent, #ff7500); }
+.ed-dead { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--ink-soft); }
+.ed-switch {
+  position: relative; width: 38px; height: 22px; padding: 0; cursor: pointer;
+  border: 1px solid var(--hair, #e4dfd4); border-radius: 999px; background: #e9e4da;
+}
+.ed-switch i {
+  position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: left .16s;
+}
+.ed-switch.on { background: #c92a2a; border-color: #c92a2a; }
+.ed-switch.on i { left: 18px; }
+.ed-dead-tip { font-size: 11px; color: var(--muted, #9a9183); }
 .ed-node .ed-name { font-size: 14px; font-weight: 700; color: var(--ink, #2c2a26); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ed-node .ed-sub { display: flex; align-items: center; gap: 6px; margin-top: 4px; min-height: 14px; }
 .ed-node .ed-zb {
@@ -113,7 +184,7 @@ body[data-orient="vertical"] .ed-node .ed-sub {
 .ed-panel {
   position: absolute; right: 14px; top: 14px; bottom: 14px; width: 268px; z-index: 20;
   background: rgba(252,251,249,.97); border: 1px solid var(--hair, #e4dfd4);
-  border-radius: 14px; box-shadow: 0 18px 48px rgba(30,24,16,.14);
+  border-radius: 0; box-shadow: 0 18px 48px rgba(30,24,16,.14);
   backdrop-filter: blur(8px);
   display: flex; flex-direction: column; overflow-y: auto; padding: 14px 14px 16px;
   animation: edPanelIn .16s ease;
@@ -135,7 +206,10 @@ body[data-orient="vertical"] .ed-node .ed-sub {
 .ed-rel:last-child { border-bottom: 0; }
 .ed-rel b { font-size: 11px; font-weight: 500; color: var(--muted); width: 26px; flex: 0 0 auto; }
 .ed-rel span { font-size: 13px; color: var(--ink); flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ed-rel span.ed-none { color: #c3bcae; }
+.ed-rel .ed-none {
+  color: #c3bcae; border: 0; background: none; padding: 0; font: inherit; cursor: pointer;
+}
+.ed-rel .ed-none:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 .ed-relname {
   flex: 1 1 auto; min-width: 0; text-align: left; border: 0; background: none; padding: 0;
   font: inherit; font-size: 13px; color: var(--ink); cursor: pointer;

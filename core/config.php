@@ -14,6 +14,7 @@ define('PHOTOS_FILE', DATA_DIR . '/photos.json');
 define('SUBMISSIONS_FILE', DATA_DIR . '/submissions.json');   // 续谱收集表：待审的外部提交
 define('LANDS_FILE', DATA_DIR . '/lands.json');               // 土地：地块与流转历史
 define('GRAVES_FILE', DATA_DIR . '/graves.json');             // 坟墓：位置、朝向、照片
+define('GIFTS_FILE', DATA_DIR . '/gifts.json');               // 礼尚往来：礼簿与随礼记录
 
 define('UPLOAD_DIR', APP_ROOT . '/uploads');                  // 本地上传（地块/墓地照片）
 define('UPLOAD_MAX_BYTES', 6 * 1024 * 1024);                  // 单张上限 6MB
@@ -193,6 +194,7 @@ function zp_default_settings() {
             'org'     => '家族族谱',
         ],
         'theme' => 'light',
+        'gifts_public' => false,  // 礼尚往来是否对所有人可见（默认仅管理员）
     ];
 }
 

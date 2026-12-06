@@ -55,8 +55,10 @@
   var view = { x: 0, y: 0, scale: 1 };
   var mode = 'move';
   var pending = null;         // 连线模式的起点
-  var selNode = null;         // 选中的人物
+  var selNode = null;         // 选中的人物（主选）
+  var selNodes = {};          // 框选 / 多选的人物集合
   var selEdge = null;         // 选中的连线键
+  var spaceDown = false;      // 按住空格临时平移
 
   var stage = document.getElementById('edStage');
   var world = document.getElementById('edWorld');
@@ -70,7 +72,7 @@
   /* 尺寸与排列常量 */
   var NODE_W = 132, NODE_H = 56;
   var COL_W = 320, ROW_H = 112;          // 横排：列宽 / 行高
-  var COL_W_V = 320, ROW_H_V = 150;      // 竖排：列宽 / 行高
+  var COL_W_V = 220, ROW_H_V = 170;      // 竖排：列宽 / 行高
   var PARTNER_GAP = 14, PARTNER_OFF = NODE_W + PARTNER_GAP;
   var PAD = 90;
 
@@ -247,7 +249,7 @@
       el.className = 'ed-node' +
         (m.id === me ? ' self' : '') +
         (m.id === pending ? ' pending' : '') +
-        (m.id === selNode ? ' sel' : '');
+        (selNodes[m.id] ? ' sel' : '');
       el.dataset.id = m.id;
       el.style.left = p.x + 'px';
       el.style.top = p.y + 'px';
@@ -256,11 +258,13 @@
         '<div class="ed-sub">' +
           (m.zi_bei ? '<span class="ed-zb">' + esc(m.zi_bei) + '</span>' : '') +
           (m.birth ? '<span class="ed-birth">' + esc(m.birth) + '</span>' : '') +
+          (m.dead ? '<span class="ed-dead-mark">亡</span>' : '') +
         '</div>';
       nodesLayer.appendChild(el);
       nodeEls[m.id] = el;
       attachNode(el, m.id);
     });
+    updateHandles();
   }
 
   /* ------------------------------------------------------------------
@@ -278,11 +282,14 @@
   function freeKey(id) { return 'free:' + id; }
 
   function styleOf(key) { return styles[key] || {}; }
-  function setStyle(key, color, arrow) {
+  function setStyle(key, color, arrow, dash) {
     var o = styles[key] || {};
     if (color) o.c = color; else delete o.c;
     if (arrow === 'to' || arrow === 'back') o.a = arrow; else delete o.a;
-    if (o.c || o.a) styles[key] = o; else delete styles[key];
+    if (dash !== undefined) {
+      if (dash === 'dash' || dash === 'solid') o.d = dash; else delete o.d;
+    }
+    if (o.c || o.a || o.d) styles[key] = o; else delete styles[key];
   }
 
   function markerId(color, at) {
@@ -337,12 +344,10 @@
     if (orient === 'horizontal') {
       var dir = c.x >= j.x ? 1 : -1;
       var ex = c.x - dir * NODE_W / 2;
-      if (Math.abs(ex - j.x) < 30) return 'M' + j.x + ',' + j.y + ' L' + ex + ',' + c.y;
       var mx = j.x + (ex - j.x) / 2;
       return 'M' + j.x + ',' + j.y + ' H' + mx + ' V' + c.y + ' H' + ex;
     }
     var ey = c.y - NODE_H / 2;
-    if (Math.abs(ey - j.y) < 30) return 'M' + j.x + ',' + j.y + ' L' + c.x + ',' + ey;
     var my = j.y + (ey - j.y) / 2;
     return 'M' + j.x + ',' + j.y + ' V' + my + ' H' + c.x + ' V' + ey;
   }
@@ -464,7 +469,8 @@
     line.setAttribute('stroke-width', e.type === 'marriage' ? '2.5' : '1.8');
     line.setAttribute('stroke-linecap', 'round');
     line.setAttribute('stroke-linejoin', 'round');
-    if (e.type === 'free') line.setAttribute('stroke-dasharray', '7 4');
+    var dash = styleOf(e.key).d || (e.type === 'free' ? 'dash' : 'solid');
+    if (dash === 'dash') line.setAttribute('stroke-dasharray', '7 4');
 
     var a = styleOf(e.key).a;
     if (a === 'to') line.setAttribute('marker-end', 'url(#' + markerId(color, 'end') + ')');
@@ -472,9 +478,15 @@
 
     g.appendChild(halo); g.appendChild(hit); g.appendChild(line);
 
-    // 线条自己接管指针，别让舞台把它当成「拖空白」
-    g.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
-    g.addEventListener('click', function (ev) { ev.stopPropagation(); onEdgeClick(e); });
+    // 线条自己接管指针，别让舞台把它当成「拖空白」；抓手/空格时交给舞台平移
+    g.addEventListener('pointerdown', function (ev) {
+      if (mode === 'hand' || spaceDown) return;
+      ev.stopPropagation();
+    });
+    g.addEventListener('click', function (ev) {
+      if (mode === 'hand' || spaceDown) return;
+      ev.stopPropagation(); onEdgeClick(e);
+    });
     svg.appendChild(g);
   }
 
@@ -523,25 +535,81 @@
   }, { passive: false });
 
   var panning = false, panStart = null;
-  stage.addEventListener('pointerdown', function (e) {
-    if (e.target.closest('.ed-node, .ed-line, .ed-panel')) return;
+  var marqueeEl = null, marqueeStart = null, marqueeMoved = false, suppressClick = false;
+
+  function setCursor() {
+    stage.classList.toggle('hand', mode === 'hand' || spaceDown);
+    document.body.setAttribute('data-mode', mode);
+  }
+
+  function stagePoint(e) {
+    var r = stageRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  function startPan(e) {
     panning = true; stage.classList.add('panning');
     panStart = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
-    // 先不抢指针：抢了之后线条的 click 会被吞掉
+  }
+
+  stage.addEventListener('pointerdown', function (e) {
+    if (e.target.closest('.ed-panel')) return;
+    if (mode === 'hand' || spaceDown) { startPan(e); e.preventDefault(); return; }
+    if (e.target.closest('.ed-node, .ed-line, .ed-handle')) return;
+    if (mode !== 'move') { startPan(e); return; }
+    var p = stagePoint(e);
+    marqueeStart = p; marqueeMoved = false;
+    marqueeEl = document.createElement('div');
+    marqueeEl.className = 'ed-marquee';
+    marqueeEl.style.left = p.x + 'px';
+    marqueeEl.style.top = p.y + 'px';
+    marqueeEl.style.width = '0px';
+    marqueeEl.style.height = '0px';
+    stage.appendChild(marqueeEl);
+    try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+    e.preventDefault();
   });
+
   stage.addEventListener('pointermove', function (e) {
-    if (!panning) return;
-    if (!e.buttons) { panning = false; stage.classList.remove('panning'); return; }
-    view.x = panStart.vx + (e.clientX - panStart.x);
-    view.y = panStart.vy + (e.clientY - panStart.y);
-    applyView();
+    if (panning) {
+      if (!e.buttons) { panning = false; stage.classList.remove('panning'); return; }
+      view.x = panStart.vx + (e.clientX - panStart.x);
+      view.y = panStart.vy + (e.clientY - panStart.y);
+      applyView();
+      return;
+    }
+    if (!marqueeEl) return;
+    var p = stagePoint(e);
+    var x = Math.min(p.x, marqueeStart.x), y = Math.min(p.y, marqueeStart.y);
+    var w = Math.abs(p.x - marqueeStart.x), h = Math.abs(p.y - marqueeStart.y);
+    if (w > 3 || h > 3) marqueeMoved = true;
+    marqueeEl.style.left = x + 'px'; marqueeEl.style.top = y + 'px';
+    marqueeEl.style.width = w + 'px'; marqueeEl.style.height = h + 'px';
   });
+
   stage.addEventListener('pointerup', function () {
-    panning = false; stage.classList.remove('panning');
+    if (panning) { panning = false; stage.classList.remove('panning'); }
+    if (!marqueeEl) return;
+    var r = stageRect();
+    var x = parseFloat(marqueeEl.style.left), y = parseFloat(marqueeEl.style.top);
+    var w = parseFloat(marqueeEl.style.width), h = parseFloat(marqueeEl.style.height);
+    marqueeEl.remove(); marqueeEl = null;
+    if (!marqueeMoved) return;
+    suppressClick = true;
+    var wx = (x - view.x) / view.scale, wy = (y - view.y) / view.scale;
+    var ww = w / view.scale, wh = h / view.scale;
+    var ids = [];
+    members.forEach(function (m) {
+      var p = posMap[m.id]; if (!p) return;
+      if (p.x < wx + ww && p.x + NODE_W > wx && p.y < wy + wh && p.y + NODE_H > wy) ids.push(m.id);
+    });
+    if (ids.length) selectNodes(ids); else clearSel();
   });
+
   stage.addEventListener('click', function (e) {
-    if (e.target.closest('.ed-node, .ed-line, .ed-panel')) return;
-    selectNode(null);                 // 点空白处取消选中
+    if (suppressClick) { suppressClick = false; return; }
+    if (e.target.closest('.ed-node, .ed-line, .ed-panel, .ed-handle')) return;
+    clearSel();                 // 点空白处取消选中
   });
 
   /* ------------------------------------------------------------------
@@ -598,13 +666,24 @@
    * 节点：拖拽 / 点击
    * ------------------------------------------------------------------ */
   function attachNode(el, id) {
-    var dragging = false, moved = false, start = null, orig = null;
+    var dragging = false, moved = false, start = null, origins = null, primaryOrig = null;
     el.addEventListener('pointerdown', function (e) {
+      if (e.target.closest('.ed-handle')) return;
+      if (mode === 'hand' || spaceDown) return;         // 交给舞台平移
       e.stopPropagation();
       if (mode === 'delete') return;                    // 删除模式交给 click
+      if (mode === 'move') {
+        if (e.shiftKey) { selectNode(id, true); return; }
+        if (!selNodes[id]) selectNode(id, false);
+      }
       dragging = true; moved = false;
       start = { x: e.clientX, y: e.clientY };
-      orig = { x: posMap[id].x, y: posMap[id].y };
+      origins = {};
+      Object.keys(selNodes).forEach(function (k) {
+        if (posMap[k]) origins[k] = { x: posMap[k].x, y: posMap[k].y };
+      });
+      if (!origins[id]) origins[id] = { x: posMap[id].x, y: posMap[id].y };
+      primaryOrig = origins[id];
       el.setPointerCapture(e.pointerId);
       el.classList.add('dragging');
     });
@@ -613,11 +692,13 @@
       var dx = (e.clientX - start.x) / view.scale;
       var dy = (e.clientY - start.y) / view.scale;
       if (Math.abs(e.clientX - start.x) + Math.abs(e.clientY - start.y) > 4) moved = true;
-      var nx = orig.x + dx, ny = orig.y + dy;
-      var s = snapPos(id, nx, ny);
-      posMap[id] = { x: s.x, y: s.y };
-      el.style.left = s.x + 'px';
-      el.style.top = s.y + 'px';
+      var s = snapPos(id, primaryOrig.x + dx, primaryOrig.y + dy);
+      var offX = s.x - primaryOrig.x, offY = s.y - primaryOrig.y;
+      Object.keys(origins).forEach(function (k) {
+        posMap[k] = { x: origins[k].x + offX, y: origins[k].y + offY };
+        var ne = nodeEls[k];
+        if (ne) { ne.style.left = posMap[k].x + 'px'; ne.style.top = posMap[k].y + 'px'; }
+      });
       showGuides(s.gx, s.gy);
       renderLines();
     });
@@ -628,14 +709,79 @@
       try { el.releasePointerCapture(e.pointerId); } catch (_) {}
       if (moved) {
         if (posMode !== 'custom') { posMode = 'custom'; setLayoutState(); }
-        toast('位置已定，点「保存布局」前台就照这样排');
+        var n = Object.keys(selNodes).length;
+        toast(n > 1 ? ('已移动 ' + n + ' 人，点「保存布局」前台就照这样排') : '位置已定，点「保存布局」前台就照这样排');
       } else {
         onNodeClick(id);
       }
     });
     el.addEventListener('click', function (e) {
+      if (e.target.closest('.ed-handle')) return;
       if (mode === 'delete') { e.stopPropagation(); askDelete(id); }
     });
+  }
+
+  /* 选中人物四周的连接手柄：拖到另一个人身上即可拉线 */
+  function updateHandles() {
+    members.forEach(function (m) {
+      var el = nodeEls[m.id];
+      if (el) [].forEach.call(el.querySelectorAll('.ed-handle'), function (h) { h.remove(); });
+    });
+    if (mode !== 'move' || spaceDown) return;
+    var ids = Object.keys(selNodes);
+    if (ids.length !== 1) return;
+    var el = nodeEls[ids[0]];
+    if (!el) return;
+    ['n', 's', 'w', 'e'].forEach(function (dir) {
+      var h = document.createElement('div');
+      h.className = 'ed-handle';
+      h.dataset.dir = dir;
+      h.title = '拖到另一个人身上建立连线';
+      h.addEventListener('pointerdown', function (ev) { beginHandleDrag(ev, ids[0], dir); });
+      el.appendChild(h);
+    });
+  }
+
+  function beginHandleDrag(ev, fromId, dir) {
+    if (ev.button !== 0) return;
+    ev.preventDefault(); ev.stopPropagation();
+    var layer = document.createElementNS(SVGNS, 'svg');
+    layer.setAttribute('class', 'ed-lines');
+    layer.style.width = '10px'; layer.style.height = '10px';
+    layer.style.overflow = 'visible'; layer.style.pointerEvents = 'none';
+    var path = document.createElementNS(SVGNS, 'path');
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', '#ff7500');
+    path.setAttribute('stroke-width', '2');
+    path.setAttribute('stroke-dasharray', '6 4');
+    layer.appendChild(path);
+    world.appendChild(layer);
+
+    var c = centerOf(fromId);
+    var sx = c.x + (dir === 'e' ? NODE_W / 2 : dir === 'w' ? -NODE_W / 2 : 0);
+    var sy = c.y + (dir === 's' ? NODE_H / 2 : dir === 'n' ? -NODE_H / 2 : 0);
+
+    function move(e) {
+      var p = toWorld(e.clientX, e.clientY);
+      path.setAttribute('d', 'M' + sx + ',' + sy + ' L' + p.x + ',' + p.y);
+      var over = document.elementFromPoint(e.clientX, e.clientY);
+      var node = over && over.closest ? over.closest('.ed-node') : null;
+      path.setAttribute('stroke', node && node.dataset.id !== fromId ? '#2f9e44' : '#ff7500');
+    }
+    function up(e) {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', up);
+      if (layer.parentNode) layer.parentNode.removeChild(layer);
+      var over = document.elementFromPoint(e.clientX, e.clientY);
+      var node = over && over.closest ? over.closest('.ed-node') : null;
+      if (node && node.dataset.id && node.dataset.id !== fromId) {
+        newLineModal(fromId, node.dataset.id);
+      } else {
+        toast('把线拖到另一个人身上即可建立连接');
+      }
+    }
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
   }
 
   function onNodeClick(id) {
@@ -657,34 +803,57 @@
     });
   }
 
-  function selectNode(id) {
-    selNode = id;
-    selEdge = null;
+  function applySelClasses() {
     members.forEach(function (m) {
       var e = nodeEls[m.id];
-      if (e) e.classList.toggle('sel', m.id === selNode);
+      if (e) e.classList.toggle('sel', !!selNodes[m.id]);
     });
+  }
+
+  function selectNode(id, add) {
+    selEdge = null;
+    if (!id) { clearSel(); return; }
+    if (add) {
+      if (selNodes[id]) delete selNodes[id]; else selNodes[id] = true;
+      var left = Object.keys(selNodes);
+      selNode = selNodes[id] ? id : (left[left.length - 1] || null);
+    } else {
+      selNodes = {}; selNodes[id] = true;
+      selNode = id;
+    }
+    applySelClasses();
     renderLines();
     renderPanel();
+    updateHandles();
   }
+
+  function selectNodes(ids) {
+    selEdge = null;
+    selNodes = {};
+    ids.forEach(function (id) { selNodes[id] = true; });
+    selNode = ids.length ? ids[ids.length - 1] : null;
+    applySelClasses();
+    renderLines();
+    renderPanel();
+    updateHandles();
+  }
+
   function selectEdge(key) {
     selEdge = key;
     selNode = null;
-    members.forEach(function (m) {
-      var e = nodeEls[m.id];
-      if (e) e.classList.remove('sel');
-    });
+    selNodes = {};
+    applySelClasses();
     renderLines();
     renderPanel();
+    updateHandles();
   }
   function clearSel() {
     selNode = null; selEdge = null;
-    members.forEach(function (m) {
-      var e = nodeEls[m.id];
-      if (e) e.classList.remove('sel');
-    });
+    selNodes = {};
+    applySelClasses();
     renderLines();
     renderPanel();
+    updateHandles();
   }
 
   function isAncestor(anc, node) {
@@ -723,10 +892,22 @@
    * 右侧检查器
    * ------------------------------------------------------------------ */
   function renderPanel() {
+    var ids = Object.keys(selNodes);
+    if (ids.length > 1) { renderMultiPanel(ids); return; }
     if (selEdge) { renderEdgePanel(selEdge); return; }
     if (selNode && get(selNode)) { renderNodePanel(selNode); return; }
     panel.hidden = true;
     panel.innerHTML = '';
+  }
+
+  function renderMultiPanel(ids) {
+    panel.innerHTML =
+      '<div class="ed-ph"><div>' +
+        '<div class="ed-pn ed-pn-sm">已选 ' + ids.length + ' 人</div>' +
+        '<div class="ed-ps">拖动其中任意一人，可整体移动</div>' +
+      '</div><button type="button" class="ed-px" data-act="close"><svg class="ed-i" viewBox="0 0 16 16"><path d="M4.2 4.2 11.8 11.8M11.8 4.2 4.2 11.8"/></svg></button></div>' +
+      '<div class="ed-sec"><p class="ed-pnote">在空白处拖出矩形即可框选；Shift + 点击可以加选或减选。</p></div>';
+    panel.hidden = false;
   }
 
   function swatchRow(current) {
@@ -747,7 +928,7 @@
 
   function relRow(k, m, edgeKeyVal, unsetKind, unsetNode) {
     if (!m) {
-      return '<div class="ed-rel"><b>' + k + '</b><span class="ed-none">未设置</span></div>';
+      return '<div class="ed-rel"><b>' + k + '</b><button type="button" class="ed-none" data-act="newline" title="新建一条关系线">未设置</button></div>';
     }
     var dot = edgeKeyVal
       ? '<button type="button" class="ed-dot" data-act="edge" data-key="' + esc(edgeKeyVal) + '" style="--c:' + esc(styleOf(edgeKeyVal).c || '#cfd3d8') + '" title="设置这根线"></button>'
@@ -757,7 +938,7 @@
         '<svg class="ed-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 4.6h10.8"/><path d="M6.4 2.6h3.2"/><path d="M4.5 4.6 5.2 13a1 1 0 0 0 1 .9h3.6a1 1 0 0 0 1-.9l.7-8.4"/></svg></button>'
       : '';
     return '<div class="ed-rel"><b>' + k + '</b>' +
-      '<button type="button" class="ed-relname" data-act="goto" data-id="' + esc(m.id) + '">' + esc(m.name) + '</button>' +
+      '<button type="button" class="ed-relname" data-act="rename-other" data-id="' + esc(m.id) + '" title="点击直接改名">' + esc(m.name) + '</button>' +
       dot + rm + '</div>';
   }
 
@@ -786,7 +967,7 @@
       var other = get(f.from === id ? f.to : f.from);
       var key = freeKey(f.id);
       return '<div class="ed-rel"><b>连线</b>' +
-        '<button type="button" class="ed-relname" data-act="goto" data-id="' + esc(other.id) + '">' + esc(other.name) +
+        '<button type="button" class="ed-relname" data-act="rename-other" data-id="' + esc(other.id) + '" title="点击直接改名">' + esc(other.name) +
         (f.label ? '<i class="ed-rel-tag">' + esc(f.label) + '</i>' : '') + '</button>' +
         '<button type="button" class="ed-dot" data-act="edge" data-key="' + esc(key) + '" style="--c:' + esc(styleOf(key).c || FREE_COLOR) + '"></button>' +
         '<button type="button" class="ed-ico" data-act="unset" data-kind="free" data-node="' + esc(f.id) + '" title="删除这根线">' +
@@ -795,12 +976,30 @@
 
     panel.innerHTML =
       '<div class="ed-ph"><div>' +
-        '<div class="ed-pn">' + esc(m.name) + (m.zi_bei ? '<span class="ed-pt">' + esc(m.zi_bei) + '</span>' : '') + '</div>' +
-        '<div class="ed-ps">' + (m.gender === 'female' ? '女' : '男') +
-          (m.birth ? ' · ' + esc(m.birth) : '') +
-          (m.death ? ' · 故 ' + esc(m.death) : '') + '</div>' +
+        '<div class="ed-pn"><span class="ed-pn-name" data-act="rename" title="点击直接改名">' + esc(m.name) + '</span>' +
+          (m.zi_bei ? '<span class="ed-pt">' + esc(m.zi_bei) + '</span>' : '') + '</div>' +
+        '<div class="ed-ps">' +
+          '<button type="button" class="ed-gender' + (m.gender === 'female' ? '' : ' on') + '" data-act="gender" data-g="male">男</button>' +
+          '<span class="ed-gsep">/</span>' +
+          '<button type="button" class="ed-gender' + (m.gender === 'female' ? ' on' : '') + '" data-act="gender" data-g="female">女</button>' +
+          (m.birth ? '<span class="ed-pmeta">· ' + esc(m.birth) + '</span>' : '') +
+          (m.death ? '<span class="ed-pmeta">· 故 ' + esc(m.death) + '</span>' : '') + '</div>' +
+        '<div class="ed-pz">' +
+          (m.zi_bei
+            ? '<button type="button" class="ed-pz-btn" data-act="zibei" title="点击修改字辈">字辈 · ' + esc(m.zi_bei) + '</button>'
+            : '<button type="button" class="ed-pz-add" data-act="zibei" title="添加字辈">＋ 添加字辈</button>') +
+        '</div>' +
       '</div><button type="button" class="ed-px" data-act="close"><svg class="ed-i" viewBox="0 0 16 16"><path d="M4.2 4.2 11.8 11.8M11.8 4.2 4.2 11.8"/></svg></button></div>' +
       '<div class="ed-sec"><div class="ed-st">亲属关系</div>' + rows.join('') + frees.join('') + '</div>' +
+      '<div class="ed-sec"><div class="ed-st">备注</div>' +
+        '<textarea class="ed-note-in" id="edNoteIn" rows="2" placeholder="如：过继、迁居、生平小记…">' + esc(m.note || '') + '</textarea>' +
+      '</div>' +
+      '<div class="ed-sec"><div class="ed-st">状态</div>' +
+        '<div class="ed-dead"><span>已故</span>' +
+          '<button type="button" class="ed-switch' + (m.dead ? ' on' : '') + '" data-act="dead" role="switch" aria-checked="' + (m.dead ? 'true' : 'false') + '"><i></i></button>' +
+          '<span class="ed-dead-tip">' + (m.dead ? '名字下方显示「亡」' : '打开后名字下方显示「亡」') + '</span>' +
+        '</div>' +
+      '</div>' +
       '<button type="button" class="ed-pbtn" data-act="newline">' +
         '<svg class="ed-i" viewBox="0 0 16 16"><path d="M8 3.4v9.2M3.4 8h9.2"/></svg>从「' + esc(m.name) + '」新建连线</button>';
 
@@ -833,6 +1032,7 @@
     var st = styleOf(key);
     var cur = st.c || (key.indexOf('free:') === 0 ? FREE_COLOR : (key.indexOf('marriage:') === 0 ? MARRIAGE_COLOR : PARENT_COLOR));
     var curA = st.a || '';
+    var curD = st.d || (key.indexOf('free:') === 0 ? 'dash' : 'solid');
     var aName = (get(info.from) || {}).name || '前者';
     var bName = (get(info.to) || {}).name || '后者';
 
@@ -842,6 +1042,12 @@
         '<div class="ed-ps">' + esc(info.sub) + '</div>' +
       '</div><button type="button" class="ed-px" data-act="close"><svg class="ed-i" viewBox="0 0 16 16"><path d="M4.2 4.2 11.8 11.8M11.8 4.2 4.2 11.8"/></svg></button></div>' +
       '<div class="ed-sec"><div class="ed-st">线条颜色</div>' + swatchRow(cur) + '</div>' +
+      '<div class="ed-sec"><div class="ed-st">线条样式</div>' +
+        '<div class="ed-seg ed-seg2">' +
+          '<button type="button" data-act="dash" data-d="solid" class="' + (curD === 'solid' ? 'on' : '') + '">实线</button>' +
+          '<button type="button" data-act="dash" data-d="dash" class="' + (curD === 'dash' ? 'on' : '') + '">虚线</button>' +
+        '</div>' +
+      '</div>' +
       '<div class="ed-sec"><div class="ed-st">箭头方向</div>' +
         '<div class="ed-seg ed-seg2">' +
           '<button type="button" data-act="arrow" data-a="" class="' + (curA === '' ? 'on' : '') + '">无</button>' +
@@ -868,6 +1074,27 @@
     if (act === 'goto') { selectNode(btn.dataset.id); return; }
     if (act === 'edge') { selectEdge(btn.dataset.key); return; }
     if (act === 'newline') { newLineModal(selNode, null); return; }
+    if (act === 'rename') { startInlineRename(btn, selNode); return; }
+    if (act === 'rename-other') { startInlineRename(btn, btn.dataset.id); return; }
+    if (act === 'gender') {
+      var gm = get(selNode);
+      if (gm) {
+        gm.gender = btn.dataset.g === 'female' ? 'female' : 'male';
+        renderNodes(); renderLines(); renderPanel();
+        toast('性别已改为「' + (gm.gender === 'female' ? '女' : '男') + '」，记得保存布局');
+      }
+      return;
+    }
+    if (act === 'zibei') { startZibeiEdit(btn); return; }
+    if (act === 'dead') {
+      var dm = get(selNode);
+      if (dm) {
+        dm.dead = !dm.dead;
+        renderNodes(); renderLines(); renderPanel();
+        toast(dm.dead ? '已标记为已故，记得保存布局' : '已取消已故标记');
+      }
+      return;
+    }
 
     if (act === 'unset') {
       var kind = btn.dataset.kind, node = btn.dataset.node;
@@ -910,11 +1137,94 @@
       renderLines(); renderPanel(); return;
     }
 
+    if (act === 'dash') {
+      setStyle(selEdge, styleOf(selEdge).c, styleOf(selEdge).a, btn.dataset.d);
+      renderLines(); renderPanel(); return;
+    }
+
     if (act === 'cut') {
       var target = selEdge;
       askDeleteEdge({ key: target, type: target.indexOf('free:') === 0 ? 'free' : (target.indexOf('marriage:') === 0 ? 'marriage' : 'parent'),
         from: edgeTitle(target).from, to: edgeTitle(target).to });
       return;
+    }
+  });
+
+  /* 面板内就地改名：姓名 / 亲属姓名都能直接改 */
+  function startInlineRename(el, id) {
+    var m = get(id);
+    if (!m || !el) return;
+    var input = document.createElement('input');
+    input.className = 'ed-name-input';
+    input.value = m.name;
+    el.style.display = 'none';
+    el.parentNode.insertBefore(input, el.nextSibling);
+    input.focus(); input.select();
+    var done = false;
+    function commit(ok) {
+      if (done) return;
+      done = true;
+      if (ok) {
+        var v = input.value.trim();
+        if (v && v !== m.name) {
+          m.name = v;
+          renderNodes(); renderLines();
+          toast('名字已改，点「保存布局」写入');
+        }
+      }
+      renderPanel();
+      applySelClasses();
+      updateHandles();
+    }
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); commit(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); commit(false); }
+    });
+    input.addEventListener('blur', function () { commit(true); });
+  }
+
+  /* 字辈：面板里直接添加 / 修改 */
+  function startZibeiEdit(btn) {
+    var m = get(selNode);
+    if (!m || !btn) return;
+    var input = document.createElement('input');
+    input.className = 'ed-name-input ed-zibei-input';
+    input.maxLength = 4;
+    input.value = m.zi_bei || '';
+    input.placeholder = '如 国';
+    btn.style.display = 'none';
+    btn.parentNode.insertBefore(input, btn.nextSibling);
+    input.focus(); input.select();
+    var done = false;
+    function commit(ok) {
+      if (done) return;
+      done = true;
+      if (ok) {
+        var v = input.value.trim().slice(0, 4);
+        if (v !== (m.zi_bei || '')) {
+          if (v) m.zi_bei = v; else delete m.zi_bei;
+          renderNodes(); renderLines();
+          toast(v ? ('字辈已设为「' + v + '」，记得保存布局') : '已清除字辈');
+        }
+      }
+      renderPanel();
+      applySelClasses();
+      updateHandles();
+    }
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); commit(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); commit(false); }
+    });
+    input.addEventListener('blur', function () { commit(true); });
+  }
+
+  /* 备注：改完在保存布局时一起写入 */
+  panel.addEventListener('change', function (e) {
+    if (!e.target || e.target.id !== 'edNoteIn' || !selNode) return;
+    var nm = get(selNode);
+    if (nm) {
+      nm.note = e.target.value.trim();
+      toast('备注已更新，记得保存布局');
     }
   });
 
@@ -1075,7 +1385,7 @@
         } else {
           autoLayout();
         }
-        renderNodes(); renderLines(); fit();
+        renderNodes(); renderLines();   // 保留当前缩放与位置，不重置视图
         toast('已添加「' + name + '」，记得保存布局');
         return true;
       }
@@ -1096,6 +1406,19 @@
         esc(m.name) + (m.zi_bei ? ' · ' + esc(m.zi_bei) + '辈' : '') + '</option>';
     }).join('');
 
+    /* 后台自定义的连线类型（如「兄弟」）也作为可选关系 */
+    var customLts = (settings.line_types || []).filter(function (t) {
+      return t && t.id && !t.kind;
+    });
+    var relOpts =
+      '<option value="parent-out">父母（' + esc(from.name) + ' 是对方的长辈）</option>' +
+      '<option value="parent-in">子女（' + esc(from.name) + ' 是对方的晚辈）</option>' +
+      '<option value="spouse">配偶（两人是夫妻）</option>' +
+      customLts.map(function (t) {
+        return '<option value="lt:' + esc(t.id) + '">' + esc(t.label) + '</option>';
+      }).join('') +
+      '<option value="free">自定义线（只画线，不写入亲属关系）</option>';
+
     var picked = { color: PRESETS[0], arrow: '' };
 
     openModal({
@@ -1106,12 +1429,7 @@
         '<p class="ed-pnote" style="margin:0 0 12px">从「' + esc(from.name) + '」连出一根线</p>' +
         '<div class="ed-form">' +
           '<div class="full"><label>连到谁</label><select id="nl_to">' + opts + '</select></div>' +
-          '<div class="full"><label>这根线表示</label><select id="nl_rel">' +
-            '<option value="parent-out">' + esc(from.name) + ' 是对方的长辈（父 / 母）</option>' +
-            '<option value="parent-in">' + esc(from.name) + ' 是对方的晚辈（子 / 女）</option>' +
-            '<option value="spouse">两人是配偶</option>' +
-            '<option value="free">自定义线（只画线，不写入亲属关系）</option>' +
-          '</select></div>' +
+          '<div class="full"><label>这根线表示</label><select id="nl_rel">' + relOpts + '</select></div>' +
           '<div class="full"><label>线条颜色</label><div class="ed-swrow" id="nl_colors">' +
             PRESETS.map(function (c) {
               return '<button type="button" class="ed-sw' + (c === picked.color ? ' on' : '') + '" data-c="' + c + '" style="--c:' + c + '"></button>';
@@ -1145,7 +1463,15 @@
           addSpouse(fromId, toId);
           key = edgeKey('marriage', fromId, toId);
         } else {
-          var f = { id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), from: fromId, to: toId, label: '' };
+          var lt = null;
+          if (rel.indexOf('lt:') === 0) {
+            var ltId = rel.slice(3);
+            lt = (settings.line_types || []).filter(function (t) { return t.id === ltId; })[0] || null;
+          }
+          var f = {
+            id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+            from: fromId, to: toId, label: lt ? lt.label : ''
+          };
           freeEdges.push(f);
           key = freeKey(f.id);
         }
@@ -1158,6 +1484,29 @@
         return true;
       }
     });
+
+    /* 选了后台自定义的连线类型（如「兄弟」）时，颜色自动跟着该类型走 */
+    var relSel = document.getElementById('nl_rel');
+    if (relSel) {
+      relSel.addEventListener('change', function () {
+        var v = relSel.value || '';
+        var t = null;
+        if (v.indexOf('lt:') === 0) {
+          var lid = v.slice(3);
+          t = (settings.line_types || []).filter(function (x) { return x.id === lid; })[0];
+        }
+        if (!t || !t.color) return;
+        picked.color = t.color;
+        var row = document.getElementById('nl_colors');
+        if (row) {
+          [].forEach.call(row.querySelectorAll('.ed-sw[data-c]'), function (x) {
+            x.classList.toggle('on', String(x.getAttribute('data-c')).toLowerCase() === String(t.color).toLowerCase());
+          });
+        }
+        var ci = document.getElementById('nl_color');
+        if (ci) ci.value = t.color;
+      });
+    }
   }
 
   /* ------------------------------------------------------------------
@@ -1238,8 +1587,11 @@
       if (e.key === 'Escape') { closeModal(); e.preventDefault(); }
       return;
     }
-    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+      var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
     if (typing) return;
+    if (e.key === ' ' && !spaceDown) {
+      spaceDown = true; setCursor(); updateHandles(); e.preventDefault();
+    }
     if ((e.key === 'Delete' || e.key === 'Backspace') && selNode) {
       askDelete(selNode); e.preventDefault();
     }
@@ -1247,6 +1599,13 @@
       if (pending) { pending = null; updatePending(); }
       else if (selNode || selEdge) clearSel();
     }
+  });
+
+  document.addEventListener('keyup', function (e) {
+    if (e.key === ' ') { spaceDown = false; setCursor(); if (mode === 'move') updateHandles(); }
+  });
+  window.addEventListener('blur', function () {
+    spaceDown = false; panning = false; setCursor(); if (mode === 'move') updateHandles();
   });
 
   /* ------------------------------------------------------------------
@@ -1300,8 +1659,10 @@
       document.querySelectorAll('.ed-mode').forEach(function (x) { x.classList.remove('on'); });
       b.classList.add('on');
       mode = b.dataset.mode;
-      stage.style.cursor = (mode === 'move') ? '' : 'default';
+      setCursor();
+      updateHandles();
       if (mode !== 'parent' && mode !== 'marriage' && mode !== 'link') { pending = null; updatePending(); }
+      if (mode === 'hand') toast('抓手：拖动空白处或人物都能平移画布，按空格也可临时平移');
       if (mode === 'link') toast('点第一个人，再点第二个，弹出连线设置');
       if (mode === 'unlink') toast('点线条即可断开');
       if (mode === 'delete') toast('点人物即可删除');
@@ -1351,6 +1712,7 @@
     x.classList.toggle('on', x.dataset.orient === orient);
   });
   setLayoutState();
+  setCursor();
 
   renderNodes();
   renderLines();
