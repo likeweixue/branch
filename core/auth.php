@@ -72,11 +72,12 @@ function zp_register($username, $password, $role = 'member', $memberId = null) {
         }
     }
     $id = zp_next_id($users, 'u');
+    $isFirst = count($users) === 0;
     $users[] = [
         'id'        => $id,
         'username'  => $username,
         'password'  => password_hash($password, PASSWORD_DEFAULT),
-        'role'      => $role === 'admin' ? 'admin' : 'member',
+        'role'      => $isFirst ? 'admin' : ($role === 'admin' ? 'admin' : 'member'),
         'member_id' => $memberId,
         'created'   => date('Y-m-d H:i:s'),
     ];

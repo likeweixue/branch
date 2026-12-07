@@ -156,9 +156,17 @@ switch ($action) {
     case 'register':
         require_post();
         $in = zp_input();
+        $hasUsers = count(zp_load_json(USERS_FILE, [])) > 0;
+        $regSettings = zp_load_json(SETTINGS_FILE, zp_default_settings());
+        $regOpen = !array_key_exists('register_enabled', $regSettings) || !empty($regSettings['register_enabled']);
+        if ($hasUsers && !$regOpen) {
+            zp_json(['ok' => false, 'msg' => '本站已关闭注册'], 403);
+        }
         $res = zp_register($in['username'] ?? '', $in['password'] ?? '');
         if ($res['ok']) {
-            zp_json(['ok' => true, 'id' => $res['id']]);
+            zp_session_start();
+            $_SESSION['uid'] = $res['id'];
+            zp_json(['ok' => true, 'id' => $res['id'], 'first' => count(zp_load_json(USERS_FILE, [])) === 1]);
         }
         zp_json(['ok' => false, 'msg' => $res['msg']], 400);
         break;
@@ -217,8 +225,12 @@ switch ($action) {
         $dead = array_key_exists('dead', $in) ? !empty($in['dead']) : !empty($oldMember['dead']);
         // 与父母的连线类型（取自定义关系线里的 id，空 = 用默认父/母线）
         $link_type = preg_replace('/[^\w\-]/', '', (string) ($in['link_type'] ?? ''));
-        $validTypes = array_column(zp_line_types(zp_load_json(SETTINGS_FILE, zp_default_settings())), 'id');
+        $settingsNow = zp_load_json(SETTINGS_FILE, zp_default_settings());
+        $validTypes = array_column(zp_line_types($settingsNow), 'id');
         if ($link_type !== '' && !in_array($link_type, $validTypes, true)) $link_type = '';
+        // 所属族谱图：空 = 主谱；非法 slug 回退到主谱
+        $tree_id = preg_replace('/[^\w\-]/', '', (string) ($in['tree_id'] ?? ($oldMember['tree_id'] ?? '')));
+        if ($tree_id !== '' && !in_array($tree_id, array_column(zp_trees($settingsNow), 'slug'), true)) $tree_id = '';
 
         if ($father_id && !zp_member_by_id($members, $father_id)) $father_id = null;
         if ($mother_id && !zp_member_by_id($members, $mother_id)) $mother_id = null;
@@ -240,6 +252,7 @@ switch ($action) {
         $member = [
             'id'         => $id,
             'name'       => $name,
+            'tree_id'    => $tree_id,
             'zi_bei'     => $zi_bei,
             'gender'     => $gender,
             'birth'      => $birth,
@@ -415,6 +428,59 @@ switch ($action) {
         }
         if (isset($in['gifts_public'])) {
             $settings['gifts_public'] = !empty($in['gifts_public']);
+        }
+        if (isset($in['register_enabled'])) {
+            $settings['register_enabled'] = !empty($in['register_enabled']);
+        }
+        // 多族谱图：名称 + URL 标识（slug），数据按 tree_id 分开
+        if (isset($in['trees']) && is_array($in['trees'])) {
+            $trees = [];
+            $usedSlug = [];
+            foreach ($in['trees'] as $i => $t) {
+                if (!is_array($t)) continue;
+                $name = trim((string) ($t['name'] ?? ''));
+                if ($name === '') continue;
+                $id = preg_replace('/[^\w\-]/', '', (string) ($t['id'] ?? ''));
+                if ($id === '') $id = 'tr' . ($i + 1);
+                $slug = preg_replace('/[^\w\-]/', '', (string) ($t['slug'] ?? ''));
+                if ($slug === '') $slug = $id;
+                // 保证 slug 唯一
+                $base = $slug; $n = 2;
+                while (isset($usedSlug[$slug])) { $slug = $base . $n; $n++; }
+                $usedSlug[$slug] = true;
+                $trees[] = [
+                    'id'      => $id,
+                    'name'    => mb_substr($name, 0, 40),
+                    'slug'    => mb_substr($slug, 0, 40),
+                    'enabled' => !empty($t['enabled']),
+                ];
+            }
+            $settings['trees'] = $trees;
+        }
+        // 自定义前台菜单：名称、链接、打开方式
+        if (isset($in['menus']) && is_array($in['menus'])) {
+            $menus = [];
+            foreach ($in['menus'] as $i => $m) {
+                if (!is_array($m)) continue;
+                $label = trim((string) ($m['label'] ?? ''));
+                $url   = trim((string) ($m['url'] ?? ''));
+                if ($label === '' || $url === '') continue;
+                $url = preg_replace('/[\x00-\x1F\x7F]/', '', strip_tags($url));
+                if (preg_match('#^\s*(javascript|data|vbscript):#i', $url)) continue;
+                $id = preg_replace('/[^\w\-]/', '', (string) ($m['id'] ?? ''));
+                if ($id === '') $id = 'mn' . ($i + 1);
+                $menus[] = [
+                    'id'     => $id,
+                    'label'  => mb_substr($label, 0, 20),
+                    'url'    => mb_substr($url, 0, 300),
+                    'target' => (($m['target'] ?? '') === '_blank') ? '_blank' : '_self',
+                ];
+            }
+            $settings['menus'] = $menus;
+        }
+        if (isset($in['nav_hidden']) && is_array($in['nav_hidden'])) {
+            $known = ['tree', 'quotes', 'album', 'history', 'land', 'grave', 'gifts', 'submit'];
+            $settings['nav_hidden'] = array_values(array_intersect($known, array_map('strval', $in['nav_hidden'])));
         }
         zp_save_json(SETTINGS_FILE, $settings);
         zp_json(['ok' => true]);
@@ -1023,6 +1089,11 @@ switch ($action) {
         require_post();
         require_admin();
         $in = zp_input();
+        $tree = preg_replace('/[^\w\-]/', '', (string) ($in['tree'] ?? ''));
+        $savedSettings = zp_load_json(SETTINGS_FILE, zp_default_settings());
+        if ($tree !== '' && !in_array($tree, array_column(zp_trees($savedSettings), 'slug'), true)) {
+            zp_json(['ok' => false, 'msg' => '族谱不存在'], 400);
+        }
         $incoming = isset($in['members']) && is_array($in['members']) ? $in['members'] : [];
         $byId = [];
         foreach ($incoming as $m) {
@@ -1059,6 +1130,7 @@ switch ($action) {
             $row = [
                 'id'         => $m['id'],
                 'name'       => $m['name'],
+                'tree_id'    => $tree,
                 'zi_bei'     => trim($m['zi_bei'] ?? ''),
                 'gender'     => ($m['gender'] ?? 'male') === 'female' ? 'female' : 'male',
                 'birth'      => trim($m['birth'] ?? ''),
@@ -1078,10 +1150,16 @@ switch ($action) {
             }
             $out[] = $row;
         }
-        zp_save_json(MEMBERS_FILE, $out);
+        // 合并保存：只替换当前族谱图的成员，其他族谱原样保留
+        $existing = zp_load_json(MEMBERS_FILE, []);
+        $kept = [];
+        foreach ($existing as $m) {
+            if ((string) ($m['tree_id'] ?? '') !== $tree) $kept[] = $m;
+        }
+        zp_save_json(MEMBERS_FILE, array_merge($kept, $out));
 
         // 连线样式（颜色 / 箭头）+ 自定义线 + 排列方式（编辑器与前台共用）
-        $settings = zp_load_json(SETTINGS_FILE, zp_default_settings());
+        $settings = $savedSettings;
 
         // 老字段 edge_arrows：仍然收，兼容老版本编辑器
         if (isset($in['arrows']) && is_array($in['arrows'])) {

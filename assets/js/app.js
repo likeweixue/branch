@@ -930,19 +930,21 @@
     });
     document.getElementById('zpLoginClose').addEventListener('click', function () { mask.classList.remove('on'); });
     mask.addEventListener('click', function (e) { if (e.target === mask) mask.classList.remove('on'); });
-    document.getElementById('zpLoginBtn').addEventListener('click', function () {
+    var loginBtn = document.getElementById('zpLoginBtn');
+    if (loginBtn) loginBtn.addEventListener('click', function () {
       var u = document.getElementById('zpUser').value.trim();
       var p = document.getElementById('zpPass').value;
       api('login', { username: u, password: p }, function (r) {
         if (r.ok) { location.reload(); } else { toast(r.msg || '登录失败'); }
       });
     });
-    document.getElementById('zpRegBtn').addEventListener('click', function () {
+    var regBtn = document.getElementById('zpRegBtn');
+    if (regBtn) regBtn.addEventListener('click', function () {
       var u = document.getElementById('zpUser').value.trim();
       var p = document.getElementById('zpPass').value;
       if (p.length < 6) { toast('密码至少 6 位'); return; }
       api('register', { username: u, password: p }, function (r) {
-        if (r.ok) { toast('注册成功，请登录'); document.getElementById('zpPass').value = ''; }
+        if (r.ok) { toast('注册成功，正在进入…'); setTimeout(function(){ location.reload(); }, 500); }
         else toast(r.msg || '注册失败');
       });
     });

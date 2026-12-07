@@ -13,11 +13,12 @@
 .ed-toolbar {
   position: fixed; left: 0; right: 0; top: 54px; z-index: 30;
   display: flex; align-items: center; justify-content: space-between; gap: 12px 16px;
-  padding: 8px 16px; flex-wrap: wrap;
+  padding: 8px 16px; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
   background: rgba(255,255,255,.9); backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--hair, #e4dfd4);
+  white-space: nowrap;
 }
-.ed-tools { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.ed-tools { display: flex; align-items: center; gap: 16px; flex-wrap: nowrap; flex: 0 0 auto; }
 .ed-grp { display: flex; align-items: center; gap: 8px; }
 .ed-grp-t { font-family: var(--mono); font-size: 9.5px; letter-spacing: .14em; color: var(--muted); }
 
@@ -32,6 +33,31 @@
 .ed-seg button:hover { background: rgba(255,255,255,.72); }
 .ed-seg button.on { background: #fff; color: var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,.10); }
 .ed-seg button.on .ed-i { stroke-width: 1.8; }
+/* 模式 / 排列胶囊：默认收起，只露出当前项，展开收起带过渡动画 */
+#edModes, #edOrient { gap: 0; }
+#edModes .ed-mode, #edOrient button {
+  max-width: 180px; margin-right: 2px; overflow: hidden;
+  transition: max-width .22s cubic-bezier(.2,.9,.2,1), opacity .16s ease, padding .22s ease, margin .22s ease;
+}
+#edModes.is-collapsed .ed-mode:not(.on),
+#edOrient.is-collapsed button:not(.on) {
+  max-width: 0; opacity: 0; padding-left: 0; padding-right: 0; margin-right: 0; pointer-events: none;
+}
+/* 胶囊式开关 */
+.ed-switch { position: relative; display: inline-flex; width: 34px; height: 20px; cursor: pointer; flex: 0 0 auto; }
+.ed-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.ed-switch-track { position: absolute; inset: 0; border-radius: 999px; background: rgba(10,10,10,.16); box-shadow: 0 1px 2px rgba(20,16,12,.10); transition: background .18s; }
+.ed-switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.28); transition: transform .18s; }
+.ed-switch input:checked + .ed-switch-track { background: var(--accent, #ff7500); }
+.ed-switch input:checked + .ed-switch-track::after { transform: translateX(14px); }
+/* 族谱图切换面板 */
+.ed-tree-pop { position: fixed; top: 100px; right: 16px; z-index: 45; width: 220px;
+  background: #fff; border: 1px solid var(--hair, #e4dfd4); box-shadow: 0 16px 44px rgba(0,0,0,.18); padding: 8px; }
+.ed-tree-pop-h { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; color: var(--muted); padding: 6px 8px 8px; }
+.ed-tree-pop-list { display: flex; flex-direction: column; }
+.ed-tree-item { display: block; padding: 9px 10px; font-size: 13px; color: var(--ink); text-decoration: none; border-radius: 6px; }
+.ed-tree-item:hover { background: var(--bg, #f4f1ea); }
+.ed-tree-item.on { color: var(--accent); background: rgba(255,117,0,.08); font-weight: 600; }
 .ed-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-soft); cursor: pointer; }
 .ed-check input { accent-color: var(--accent); }
 .ed-layout-state {
@@ -39,8 +65,45 @@
   border: 1px solid var(--hair); border-radius: 20px; padding: 2px 8px;
 }
 .ed-layout-state.is-custom { color: var(--accent); border-color: rgba(255,117,0,.4); background: rgba(255,117,0,.07); }
-.ed-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ed-actions { display: flex; gap: 6px; flex-wrap: nowrap; flex: 0 0 auto; }
 .ed-actions .zp-btn { display: inline-flex; align-items: center; gap: 5px; }
+/* 编辑器里的按钮去掉方框，只留文字 / 图标 */
+.ed-body .zp-top .zp-btn,
+.ed-actions .zp-btn {
+  border: 0; background: rgba(10,10,10,.06); border-radius: 999px;
+  padding: 0 9px; height: 22px; overflow: visible;
+  font-size: 12px;
+  display: inline-flex; align-items: center; justify-content: center;
+  box-shadow: 0 1px 2px rgba(20,16,12,.10);
+  transition: background .16s, transform .1s, color .16s, box-shadow .16s;
+}
+.ed-body .zp-top .zp-btn::before,
+.ed-actions .zp-btn::before { display: none; }
+.ed-body .zp-top .zp-btn:hover,
+.ed-actions .zp-btn:hover { background: rgba(10,10,10,.11); color: var(--ink); box-shadow: 0 2px 4px rgba(20,16,12,.14); }
+.ed-body .zp-top .zp-btn:active,
+.ed-actions .zp-btn:active { transform: scale(.94); box-shadow: 0 1px 1px rgba(20,16,12,.1); }
+/* 添加 / 保存 / 切换族谱：和吸附开关同高的小橙色胶囊 */
+.ed-actions #edAddNode,
+.ed-actions #edTreeSwitch,
+.ed-actions #edSave {
+  background: var(--accent); color: #fff;
+  box-shadow: 0 1px 2px rgba(20,16,12,.12);
+}
+.ed-actions #edAddNode:hover,
+.ed-actions #edTreeSwitch:hover,
+.ed-actions #edSave:hover { background: #ef6c00; color: #fff; box-shadow: 0 2px 4px rgba(20,16,12,.14); }
+/* 顶栏返回 / 退出：纯图标，垂直居中对齐 */
+.ed-body .zp-top .zp-btn.icon-only {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 22px; padding: 0; vertical-align: middle;
+  background: var(--accent); color: #fff; box-shadow: 0 1px 2px rgba(20,16,12,.14);
+}
+.ed-body .zp-top .zp-btn.icon-only:hover { background: #ef6c00; color: #fff; }
+/* 左文字 + 右胶囊开关 */
+.ed-toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; flex: 0 0 auto; }
+.ed-toggle-t { font-family: var(--din); font-size: 12.5px; letter-spacing: .03em; color: var(--ink-soft); white-space: nowrap; }
+.ed-toggle .ed-switch { flex: 0 0 auto; }
 
 .ed-hint {
   position: fixed; left: 16px; right: 16px; bottom: 14px; z-index: 25;

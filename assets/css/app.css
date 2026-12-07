@@ -34,6 +34,27 @@ button{font-family:inherit; cursor:pointer;}
 .zp-btn:hover{color:#fff;} .zp-btn:hover::before{transform:none;}
 .zp-btn.ghost{border-color:var(--hair); color:var(--ink-soft);} .zp-btn.ghost::before{background:var(--ink-soft);}
 .zp-btn.accent{border-color:var(--accent); color:var(--accent);} .zp-btn.accent::before{background:var(--accent);} .zp-btn.accent:hover{color:#fff;}
+/* 顶栏按钮：无边框胶囊背景，点击有按压反馈 */
+.zp-top .zp-btn{border:0; border-radius:999px; padding:7px 14px; background:rgba(10,10,10,.06); box-shadow:0 1px 2px rgba(20,15,10,.10); text-decoration:none; transition:background .16s, transform .1s, color .16s, box-shadow .16s;}
+.zp-top .zp-btn:hover{box-shadow:0 2px 4px rgba(20,15,10,.14);}
+.zp-top .zp-btn:active{box-shadow:0 1px 1px rgba(20,15,10,.1);}
+.zp-top .zp-btn::before{display:none;}
+.zp-top .zp-btn:hover{background:rgba(10,10,10,.1); color:var(--ink);}
+.zp-top .zp-btn:active{transform:scale(.94);}
+.zp-top .zp-btn.ghost{background:rgba(10,10,10,.06); color:var(--ink-soft);}
+.zp-top .zp-btn.accent{background:rgba(255,117,0,.13); color:var(--accent);}
+.zp-top .zp-btn.accent:hover{background:rgba(255,117,0,.2); color:var(--accent);}
+/* 实心橙色胶囊：分支入口 / 退出 */
+.zp-top .zp-btn.solid,
+.zp-top #zpLogout{background:var(--accent); color:#fff;}
+.zp-top .zp-btn.solid:hover,
+.zp-top #zpLogout:hover{background:#ef6c00; color:#fff;}
+/* 分支按钮：与画布里的胶囊开关同尺寸 */
+.zp-top .zp-btn.solid{height:22px; padding:0 6px; font-size:12px; line-height:22px; display:inline-flex; align-items:center; justify-content:center;}
+/* 顶栏登录 / 后台 / 退出：同样的小胶囊 */
+.zp-top .zp-btn.auth-pill,
+.zp-top .zp-btn.accent,
+.zp-top #zpLogout{height:22px; padding:0 9px; font-size:12px; line-height:22px; display:inline-flex; align-items:center; justify-content:center;}
 .zp-user{display:flex; align-items:center; gap:8px; font-size:13px; color:var(--ink-soft);}
 .zp-user .dot{width:8px; height:8px; border-radius:50%; background:var(--accent);}
 
@@ -130,9 +151,16 @@ button{font-family:inherit; cursor:pointer;}
 .zp-modal .m-body{padding:18px 20px 22px; display:flex; flex-direction:column; gap:12px;}
 .zp-field{display:flex; flex-direction:column; gap:5px;}
 .zp-field label{font-size:12px; font-weight:600; color:var(--ink-soft);}
-.zp-field input{font:inherit; font-size:13px; padding:9px 11px; border:1px solid var(--hair); border-radius:8px; background:#fff; color:var(--ink); outline:none;}
+.zp-field input{font:inherit; font-size:13px; padding:9px 11px; border:1px solid var(--hair); border-radius:0; background:#fff; color:var(--ink); outline:none;}
 .zp-field input:focus{border-color:var(--accent);}
-.zp-modal .m-actions{display:flex; gap:8px; align-items:center; margin-top:4px;}
+.zp-modal .m-actions{display:flex; gap:8px; align-items:center; justify-content:center; margin-top:4px;}
+.zp-modal .m-actions .zp-btn{min-width:0; height:22px; padding:0 14px; font-size:12px; line-height:22px; justify-content:center; border:0; border-radius:999px; background:rgba(10,10,10,.06); color:var(--ink); box-shadow:0 1px 2px rgba(20,15,10,.10); transition:background .16s, color .16s, transform .1s;}
+.zp-modal .m-actions .zp-btn::before{display:none;}
+.zp-modal .m-actions .zp-btn:hover{background:rgba(10,10,10,.1); color:var(--ink);}
+.zp-modal .m-actions .zp-btn:active{transform:scale(.96);}
+.zp-modal .m-actions .zp-btn.accent{background:var(--accent); color:#fff;}
+.zp-modal .m-actions .zp-btn.accent:hover{background:#ef6c00; color:#fff;}
+.zp-modal .m-first{font-size:11.5px; color:var(--muted); text-align:center; line-height:1.7;}
 .zp-modal .m-note{font-size:11px; color:var(--muted); text-align:center;}
 .zp-modal .m-switch{font-size:12px; color:var(--accent); text-align:center; cursor:pointer;}
 

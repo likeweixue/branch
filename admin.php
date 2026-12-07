@@ -78,11 +78,22 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
 <link rel="stylesheet" href="<?= zp_asset('assets/css/splash.css') ?>">
 <link rel="stylesheet" href="<?= zp_asset('assets/css/app.css') ?>">
 <style>
+  /* 胶囊按钮：去掉方框，统一圆角、阴影与按压反馈 */
+  .zp-btn{border:0;border-radius:999px;height:22px;padding:0 10px;font-size:12px;line-height:22px;display:inline-flex;align-items:center;justify-content:center;gap:4px;text-decoration:none;background:rgba(10,10,10,.06);box-shadow:0 1px 2px rgba(20,15,10,.10);transition:background .16s,color .16s,transform .1s,box-shadow .16s;}
+  .zp-top .zp-btn{height:22px;padding:0 9px;font-size:12px;line-height:22px;display:inline-flex;align-items:center;justify-content:center;}
+  .zp-btn::before{display:none;}
+  .zp-btn:hover{background:rgba(10,10,10,.1);color:var(--ink);box-shadow:0 2px 4px rgba(20,15,10,.14);}
+  .zp-btn:active{transform:scale(.96);}
+  .zp-btn.ghost{background:rgba(10,10,10,.06);color:var(--ink-soft);}
+  .zp-btn.ghost:hover{background:rgba(10,10,10,.1);color:var(--ink);}
+  .zp-btn.accent{background:var(--accent);color:#fff;}
+  .zp-btn.accent:hover{background:#ef6c00;color:#fff;}
   .ad-wrap{max-width:1100px;margin:74px auto 40px;padding:0 20px;}
-  .ad-nav{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;}
-  .ad-nav button{border:1.5px solid var(--hair);background:var(--card);color:var(--ink-soft);font-family:var(--din);font-size:13px;letter-spacing:.06em;padding:8px 16px;border-radius:2px;}
-  .ad-nav button.on{border-color:var(--accent);color:var(--accent);}
-  .ad-panel{display:none;background:var(--card);border:1px solid var(--hair);border-radius:0;padding:22px;box-shadow:0 8px 24px rgba(0,0,0,.05);overflow-x:auto;}
+  .ad-nav{display:flex;gap:0;margin:0;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;background:var(--card);border:1px solid var(--hair);border-bottom:0;white-space:nowrap;scrollbar-width:thin;}
+  .ad-nav button{border:0;border-right:1px solid var(--hair-soft);background:transparent;color:var(--ink-soft);font-family:var(--din);font-size:12.5px;letter-spacing:.02em;padding:11px 12px;border-radius:0;margin:0;flex:0 0 auto;cursor:pointer;}
+  .ad-nav button:hover{background:var(--bg);}
+  .ad-nav button.on{background:var(--bg);color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent);}
+  .ad-panel{display:none;background:var(--card);border:1px solid var(--hair);border-top:0;border-radius:0;padding:22px;box-shadow:0 8px 24px rgba(0,0,0,.05);overflow-x:auto;}
   .ad-panel.on{display:block;}
   .ad-panel h2{font-family:var(--din);font-size:17px;letter-spacing:.04em;margin:0 0 16px;}
   table.ad-t{width:100%;border-collapse:collapse;font-size:13px;}
@@ -99,10 +110,48 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   .gift-book .g-n{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--muted);}
   .gift-book .ad-act{margin-left:10px;}
   .ad-form .full{grid-column:1 / -1;}
+  /* 标签收进输入框：下拉/数字框用「一体式」外壳 */
+  .ad-infield{display:flex;align-items:center;gap:8px;border:1px solid var(--hair);border-radius:8px;background:#fff;padding:0 11px;}
+  .ad-infield:focus-within{border-color:var(--accent);}
+  .ad-infield-t{flex:0 0 auto;font-size:12px;color:var(--muted);transition:opacity .15s;}
+  .ad-infield:focus-within .ad-infield-t{opacity:0;}
+  .ad-form .ad-infield select,.ad-form .ad-infield input{border:0;background:transparent;padding:9px 0;flex:1;min-width:0;outline:none;font:inherit;font-size:13px;color:var(--ink);width:auto;box-shadow:none;}
+  .ad-form input:focus::placeholder,.ad-form textarea:focus::placeholder{color:transparent;}
+  /* 表单弹窗 */
+  .ad-modal-mask{position:fixed;inset:0;z-index:200;display:none;align-items:flex-start;justify-content:center;padding:6vh 16px 30px;background:rgba(24,21,16,.38);overflow:auto;}
+  .ad-modal-mask.on{display:flex;}
+  .ad-modal{width:min(780px,96vw);background:var(--card);border:1px solid var(--hair);box-shadow:0 28px 80px rgba(0,0,0,.28);}
+  .ad-modal-h{display:flex;align-items:center;justify-content:space-between;padding:13px 18px;border-bottom:1px solid var(--hair);}
+  .ad-modal-h b{font-family:var(--din);font-size:14px;letter-spacing:.05em;}
+  .ad-modal-x{border:0;background:none;font-size:15px;line-height:1;color:var(--muted);cursor:pointer;padding:4px 6px;}
+  .ad-modal-x:hover{color:var(--ink);}
+  .ad-modal-body{padding:18px;}
+  .ad-modal-body .ad-form{margin:0;padding:18px;background:var(--bg);}
+  /* 内置确认 / 输入弹窗（替代浏览器 confirm/prompt） */
+  .ad-dlg-mask{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(24,21,16,.42);}
+  .ad-dlg-mask.on{display:flex;}
+  .ad-dlg{width:min(420px,94vw);background:var(--card);border:1px solid var(--hair);box-shadow:0 28px 80px rgba(0,0,0,.28);padding:20px;}
+  .ad-dlg-t{font-family:var(--din);font-size:15px;letter-spacing:.04em;margin-bottom:10px;}
+  .ad-dlg-m{font-size:13px;color:var(--ink-soft);line-height:1.7;white-space:pre-wrap;}
+  .ad-dlg-i{display:block;width:100%;margin-top:12px;font:inherit;font-size:13px;padding:9px 11px;border:1px solid var(--hair);border-radius:8px;background:#fff;color:var(--ink);outline:none;}
+  .ad-dlg-i:focus{border-color:var(--accent);}
+  .ad-dlg-a{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;}
+  .ad-modal-body .ad-form .full{grid-column:1 / -1;}
   .ad-form label{font-size:12px;font-weight:600;color:var(--ink-soft);display:block;margin-bottom:5px;}
   .ad-form input,.ad-form select,.ad-form textarea{font:inherit;font-size:13px;padding:9px 11px;border:1px solid var(--hair);border-radius:8px;background:#fff;color:var(--ink);width:100%;outline:none;}
   .ad-form input:focus,.ad-form select:focus,.ad-form textarea:focus{border-color:var(--accent);}
   .ad-form textarea{resize:vertical;min-height:60px;}
+  /* 胶囊开关 */
+  .ad-switch{position:relative;display:inline-flex;width:38px;height:22px;cursor:pointer;flex:0 0 auto;}
+  .ad-row label.ad-switch{min-width:0;width:38px;flex:0 0 38px;}
+  .ad-switch input{position:absolute;opacity:0;width:0;height:0;}
+  .ad-switch-track{position:absolute;inset:0;border-radius:999px;background:rgba(10,10,10,.16);transition:background .18s;}
+  .ad-switch-track::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.28);transition:transform .18s;}
+  .ad-switch input:checked + .ad-switch-track{background:var(--accent);}
+  .ad-switch input:checked + .ad-switch-track::after{transform:translateX(16px);}
+  .ad-menus{display:flex;flex-direction:column;gap:8px;margin-top:10px;}
+  .ad-menu-row{display:flex;align-items:center;gap:12px;padding:9px 12px;background:#fff;border:1px solid var(--hair-soft);font-size:13px;}
+  .ad-menu-row .u{color:var(--muted);font-family:var(--mono);font-size:11px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .ad-chk{display:flex;flex-wrap:wrap;gap:8px 14px;max-height:168px;overflow:auto;padding:2px;}
   .ad-chk label{display:flex;align-items:center;gap:5px;font-weight:400;font-size:12px;color:var(--ink);white-space:nowrap;}
   .ad-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;}
@@ -121,7 +170,16 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   /* 续谱审核 */
   .ad-badge{display:inline-block;min-width:16px;padding:0 5px;height:16px;line-height:16px;border-radius:8px;
     background:var(--accent);color:#fff;font-size:10px;font-family:var(--din);margin-left:2px;text-align:center;}
-  .ad-sub{border:1px solid var(--hair);border-radius:0;padding:16px;margin-bottom:14px;background:var(--bg);}
+  .ad-sub{border:1px solid var(--hair);border-radius:0;padding:0;margin-bottom:8px;background:#fff;}
+  .ad-sub-sum{display:flex;align-items:baseline;gap:14px;width:100%;padding:11px 14px;border:0;background:none;
+    font:inherit;color:var(--ink);text-align:left;cursor:pointer;}
+  .ad-sub-sum:hover{background:var(--bg);}
+  .ad-sub-sum b{font-size:13px;font-weight:600;}
+  .ad-sub-sum span{font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-left:auto;}
+  .ad-sub-sum i{font-style:normal;font-family:var(--mono);font-size:10.5px;color:var(--accent);white-space:nowrap;}
+  .ad-sub-body{display:none;padding:0 14px 14px;background:var(--bg);}
+  .ad-sub.open .ad-sub-body{display:block;}
+  .ad-sub.open .ad-sub-sum i{color:var(--muted);}
   .ad-sub-head{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px;font-size:14px;}
   .ad-sub-note{margin:0 0 10px;font-size:12px;color:var(--ink-soft);background:#fff;border-left:2px solid var(--accent);
     padding:8px 10px;border-radius:0 6px 6px 0;line-height:1.7;white-space:pre-wrap;}
@@ -189,7 +247,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
     <a href="submit.php">续谱</a>
   </nav>
   <div class="spacer"></div>
-  <a class="zp-btn accent" href="editor.php">画布编辑器 →</a>
+  <a class="zp-btn accent solid" href="editor.php">分支</a>
   <div class="zp-user"><span class="dot"></span><?= zp_h($cur['username']) ?>（管理员）</div>
   <button class="zp-btn ghost" id="zpLogout">退出</button>
 </header>
@@ -207,12 +265,14 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
     <button data-tab="land">土地管理</button>
     <button data-tab="grave">坟茔管理</button>
     <button data-tab="review">续谱审核<?php $pend = zp_subs_pending_count($subs_local); ?><?php if ($pend > 0): ?> <span class="ad-badge"><?= $pend ?></span><?php endif; ?></button>
+    <button data-tab="settings">设置</button>
+    <button data-tab="trees">族谱管理</button>
   </div>
 
   <!-- 成员管理 -->
   <section class="ad-panel on" id="tab-members">
     <h2>成员管理</h2>
-    <div class="ad-row"><button class="zp-btn accent" id="adAddMember">+ 添加成员</button>
+    <div class="ad-row"><button class="zp-btn accent" id="adAddMember">添加</button>
       <input type="search" id="mSearch" class="ad-search" placeholder="搜索成员姓名 / 字辈 / 亲属…">
       <span class="ad-muted">提示：父/母填其一即可；配偶可多选（红线）。删除成员会一并清理其亲属指向。</span></div>
     <div class="ad-form" id="adMemberForm" style="display:none">
@@ -220,6 +280,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
       <div><label>姓名 *</label><input id="m_name" type="text" placeholder="如 刘永生"></div>
       <div><label>字辈（可输入，也可从下拉选）</label><input id="m_zibei" type="text" list="zbList" maxlength="4" placeholder="如 永"><datalist id="zbList"><?php foreach (($settings['zi_bei'] ?? []) as $z): ?><option value="<?= htmlspecialchars($z) ?>"><?php endforeach; ?></datalist></div>
       <div><label>性别</label><select id="m_gender"><option value="male">男</option><option value="female">女</option></select></div>
+      <div><label>所属族谱</label><select id="m_tree"><option value="">主谱</option><?php foreach (zp_trees($settings) as $t): ?><option value="<?= htmlspecialchars($t['slug']) ?>"><?= htmlspecialchars($t['name']) ?></option><?php endforeach; ?></select></div>
       <div><label>出生日期</label><input id="m_birth" type="text" placeholder="YYYY-MM-DD"></div>
       <div><label>逝世日期（健在留空）</label><input id="m_death" type="text" placeholder="YYYY-MM-DD"></div>
       <div><label>父亲</label><select id="m_father"><?= zp_opt($members, '', true) ?></select></div>
@@ -247,11 +308,11 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
       <div class="full"><label>简介 / 备注</label><textarea id="m_bio" placeholder="生平、事迹等"></textarea></div>
       <div class="full" style="display:flex;gap:10px;justify-content:flex-end">
         <button class="zp-btn ghost" id="mCancel">取消</button>
-        <button class="zp-btn accent" id="mSave">保存成员</button>
+        <button class="zp-btn accent" id="mSave">保存</button>
       </div>
     </div>
     <table class="ad-t">
-      <thead><tr><th>头像</th><th>姓名</th><th>字辈</th><th>性别</th><th>生卒</th><th>父母</th><th>配偶</th><th>操作</th></tr></thead>
+      <thead><tr><th>头像</th><th>姓名</th><th>族谱</th><th>字辈</th><th>性别</th><th>生卒</th><th>父母</th><th>配偶</th><th>操作</th></tr></thead>
       <tbody id="mList"><?php foreach ($members as $m):
         $sp = [];
         foreach (($m['spouse_ids'] ?? []) as $sid) { $sp[] = zp_name($members, $sid); }
@@ -264,6 +325,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
       ?><tr>
         <td><?= zp_ava_html($m) ?></td>
         <td><?= htmlspecialchars($m['name']) ?></td>
+        <td><?= ($m['tree_id'] ?? '') !== '' ? htmlspecialchars((zp_tree_by_slug($settings, $m['tree_id'])['name'] ?? '—')) : '主谱' ?></td>
         <td><?= $m['zi_bei'] ? htmlspecialchars($m['zi_bei']) : '—' ?></td>
         <td><?= $gender ?></td>
         <td><?= htmlspecialchars($life) ?></td>
@@ -279,19 +341,14 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
     <h2>字辈与排列</h2>
     <div class="ad-row"><label>字辈序列</label><textarea id="zb_list" placeholder="用空格或逗号分隔，如：仁 德 朝 众 大 ……"><?= htmlspecialchars(implode(' ', $settings['zi_bei'] ?? [])) ?></textarea></div>
     <p class="ad-muted">左侧为长辈（大字辈），右侧为晚辈（小字辈）。如「仁德朝众大…永远照光明」，仁是最高辈、明是最低辈。<br>
-      选了「自定义」就到<a href="editor.php" style="color:var(--accent)">画布编辑器</a>里自己摆位置，摆好点「保存布局」，前台族谱会长得和编辑器里一样。</p>
+      选了「自定义」就到<a href="editor.php" style="color:var(--accent)">画布编辑器</a>里自己摆位置，摆好点「保存」，前台族谱会长得和编辑器里一样。</p>
     <div class="ad-row"><label>排列方向</label>
       <?php $lm = zp_layout_mode($settings); $ly = $lm === 'custom' ? 'custom' : ($settings['layout'] ?? 'horizontal'); ?>
       <select id="zb_layout"><option value="horizontal"<?= $ly==='horizontal'?' selected':'' ?>>横排（左大字辈 · 右小字辈）</option><option value="vertical"<?= $ly==='vertical'?' selected':'' ?>>竖排（上大字辈 · 下小字辈）</option><option value="custom"<?= $ly==='custom'?' selected':'' ?>>自定义（用画布编辑器保存的位置）</option></select>
     </div>
     <h2 style="margin-top:22px">启动页</h2>
-    <div class="ad-row"><label>启用启动页</label><input type="checkbox" id="su_enabled" <?= !empty($settings['startup']['enabled'])?'checked':'' ?>></div>
-    <div class="ad-row"><label>播放时机</label><select id="su_mode"><option value="first"<?= ($settings['startup']['mode']??'first')==='first'?' selected':'' ?>>首次访问</option><option value="always"<?= ($settings['startup']['mode']??'')==='always'?' selected':'' ?>>每次访问</option><option value="off"<?= ($settings['startup']['mode']??'')==='off'?' selected':'' ?>>关闭</option></select></div>
-    <div class="ad-row"><label>主标题</label><input type="text" id="su_b1" value="<?= htmlspecialchars($settings['startup']['brand1'] ?? '宗谱') ?>"></div>
-    <div class="ad-row"><label>副标题</label><input type="text" id="su_b2" value="<?= htmlspecialchars($settings['startup']['brand2'] ?? 'CLAN GENEALOGY') ?>"></div>
-    <div class="ad-row"><label>产品行</label><input type="text" id="su_b3" value="<?= htmlspecialchars($settings['startup']['brand3'] ?? 'FAMILY TREE OS') ?>"></div>
-    <div class="ad-row"><label>组织名</label><input type="text" id="su_org" value="<?= htmlspecialchars($settings['startup']['org'] ?? '家族族谱') ?>"></div>
-    <div class="ad-row" style="justify-content:flex-end"><button class="zp-btn accent" id="zbSave">保存字辈与启动页</button></div>
+    <p class="ad-muted">启动页已移到「设置」标签下统一管理。</p>
+    <div class="ad-row" style="justify-content:flex-end"><button class="zp-btn accent" id="zbSave">保存</button></div>
   </section>
 
   <!-- 连线类型 -->
@@ -300,19 +357,19 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
     <p class="ad-muted" style="line-height:1.8">每条线代表一种关系，前台右下角的图例会照着这里的配置显示。<br>
       「父子 / 母子」和「两姓结姻」是两条基础线（不可删除，可改色改叫法）；其余可以自己加——比如「过继」「入赘」「义亲」，加完在成员表单的「与父母的连线」里就能选。</p>
     <div id="lnList" class="ad-lines"></div>
-    <div class="ad-row"><button class="zp-btn ghost" id="lnAdd" type="button">＋ 新增一种线</button></div>
+    <div class="ad-row"><button class="zp-btn ghost" id="lnAdd" type="button">新增</button></div>
     <div class="ad-row" style="margin-top:16px"><label>本人高亮</label>
       <div class="ad-color"><input type="color" id="ln_self" value="<?= htmlspecialchars($settings['lines']['self'] ?? '#ff7500') ?>"><span class="ad-muted">登录者自己的节点描边</span></div>
     </div>
-    <div class="ad-row" style="justify-content:flex-end"><button class="zp-btn accent" id="lnSave">保存连线类型</button></div>
+    <div class="ad-row" style="justify-content:flex-end"><button class="zp-btn accent" id="lnSave">保存</button></div>
   </section>
 
   <!-- 土地管理 -->
   <section class="ad-panel" id="tab-land">
     <h2>土地管理</h2>
-    <div class="ad-row"><button class="zp-btn accent" id="adAddLand">+ 录入地块</button>
+    <div class="ad-row"><button class="zp-btn accent" id="adAddLand">录入</button>
       <span class="ad-muted">记面积、位置与归属，再补上「哪年因为什么分给了谁」。填了经纬度就会出现在前台地图上。</span>
-      <a class="zp-btn ghost ad-top" href="land.php" style="text-decoration:none" target="_blank">查看前台 →</a></div>
+      <a class="zp-btn ghost ad-top" href="land.php" style="text-decoration:none" target="_blank">前往</a></div>
 
     <div class="ad-form" id="adLandForm" style="display:none">
       <input type="hidden" id="ld_id">
@@ -340,7 +397,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
 
       <div class="full" style="display:flex;gap:10px;justify-content:flex-end">
         <button class="zp-btn ghost" id="ldCancel">取消</button>
-        <button class="zp-btn accent" id="ldSave">保存地块</button>
+        <button class="zp-btn accent" id="ldSave">保存</button>
       </div>
     </div>
 
@@ -365,9 +422,9 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   <!-- 坟茔管理 -->
   <section class="ad-panel" id="tab-grave">
     <h2>坟茔管理</h2>
-    <div class="ad-row"><button class="zp-btn accent" id="adAddGrave">+ 录入坟茔</button>
+    <div class="ad-row"><button class="zp-btn accent" id="adAddGrave">录入</button>
       <span class="ad-muted">写上地名与经纬度，附一张照片，就不怕「哭错坟」了。族谱里只有标了已故的家人，鼠标悬停才会显示安葬地。</span>
-      <a class="zp-btn ghost ad-top" href="grave.php" style="text-decoration:none" target="_blank">查看前台 →</a></div>
+      <a class="zp-btn ghost ad-top" href="grave.php" style="text-decoration:none" target="_blank">前往</a></div>
 
     <div class="ad-form" id="adGraveForm" style="display:none">
       <input type="hidden" id="gv_id">
@@ -389,7 +446,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
       </div>
       <div class="full" style="display:flex;gap:10px;justify-content:flex-end">
         <button class="zp-btn ghost" id="gvCancel">取消</button>
-        <button class="zp-btn accent" id="gvSave">保存坟茔</button>
+        <button class="zp-btn accent" id="gvSave">保存</button>
       </div>
     </div>
 
@@ -413,7 +470,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   <!-- 用户管理 -->
   <section class="ad-panel" id="tab-users">
     <h2>用户管理</h2>
-    <div class="ad-row"><button class="zp-btn accent" id="adAddUser">+ 添加用户</button>
+    <div class="ad-row"><button class="zp-btn accent" id="adAddUser">添加</button>
       <input type="search" id="uSearch" class="ad-search" placeholder="搜索用户名 / 绑定成员…">
       <span class="ad-muted">管理员可创建用户并绑定对应家族成员；普通用户仅可登录浏览。</span></div>
     <div class="ad-form" id="adUserForm" style="display:none">
@@ -424,7 +481,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
       <div><label>绑定成员</label><select id="u_member"><?= zp_opt($members, '', true) ?></select></div>
       <div class="full" style="display:flex;gap:10px;justify-content:flex-end">
         <button class="zp-btn ghost" id="uCancel">取消</button>
-        <button class="zp-btn accent" id="uSave">保存用户</button>
+        <button class="zp-btn accent" id="uSave">保存</button>
       </div>
     </div>
     <table class="ad-t">
@@ -450,7 +507,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
         <input type="checkbox" id="giftsPublic" <?= !empty($settings['gifts_public']) ? 'checked' : '' ?>>
         <span>对所有人可见（关闭时仅管理员能在导航看到）</span>
       </label>
-      <a class="zp-btn ghost ad-top" href="gifts.php" target="_blank" style="text-decoration:none">打开页面 ↗</a>
+      <a class="zp-btn ghost ad-top" href="gifts.php" target="_blank" style="text-decoration:none">前往</a>
     </div>
     <div class="ad-sub">
       <h3>礼簿</h3>
@@ -463,10 +520,10 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
         <div class="full"><label>备注</label><input id="gb_note" placeholder="可留空"></div>
         <div class="full" style="display:flex;gap:10px;justify-content:flex-end">
           <button class="zp-btn ghost" id="gbCancel">取消</button>
-          <button class="zp-btn accent" id="gbSave">保存礼簿</button>
+          <button class="zp-btn accent" id="gbSave">保存</button>
         </div>
       </div>
-      <button class="zp-btn accent" id="gbAdd" style="margin-top:12px">+ 新建礼簿</button>
+      <button class="zp-btn accent" id="gbAdd" style="margin-top:12px">新建</button>
     </div>
     <div class="ad-sub">
       <h3>随礼记录</h3>
@@ -489,19 +546,19 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
         <div class="full"><label>备注</label><input id="ge_note" placeholder="可留空"></div>
         <div class="full" style="display:flex;gap:10px;justify-content:flex-end">
           <button class="zp-btn ghost" id="geCancel">取消</button>
-          <button class="zp-btn accent" id="geSave">保存记录</button>
+          <button class="zp-btn accent" id="geSave">保存</button>
         </div>
       </div>
-      <button class="zp-btn accent" id="geAdd" style="margin-top:12px">+ 添加记录</button>
+      <button class="zp-btn accent" id="geAdd" style="margin-top:12px">记录</button>
     </div>
   </section>
 
   <!-- 语录管理 -->
   <section class="ad-panel" id="tab-quotes">
     <h2>语录管理</h2>
-    <div class="ad-row"><button class="zp-btn accent" id="adAddQuote">+ 添加语录</button>
+    <div class="ad-row"><button class="zp-btn accent" id="adAddQuote">记录</button>
       <span class="ad-muted">记下长辈的原话与嘱托；前台「语录」页按讲述人筛选展示。</span>
-      <a class="zp-btn ghost ad-top" href="quotes.php" style="text-decoration:none">查看前台 →</a></div>
+      <a class="zp-btn ghost ad-top" href="quotes.php" style="text-decoration:none">前往</a></div>
     <div class="ad-form" id="adQuoteForm" style="display:none">
       <input type="hidden" id="q_id">
       <div><label>讲述人（选家族成员）</label><select id="q_member"><?= zp_opt($members, '', true) ?></select></div>
@@ -512,7 +569,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
       <div class="full"><label>场合 / 背景</label><input id="q_context" type="text" placeholder="如 年节家宴上的嘱托"></div>
       <div class="full" style="display:flex;gap:10px;justify-content:flex-end">
         <button class="zp-btn ghost" id="qCancel">取消</button>
-        <button class="zp-btn accent" id="qSave">保存语录</button>
+        <button class="zp-btn accent" id="qSave">保存</button>
       </div>
     </div>
     <table class="ad-t">
@@ -532,9 +589,9 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   <!-- 历史管理 -->
   <section class="ad-panel" id="tab-history">
     <h2>历史管理</h2>
-    <div class="ad-row"><button class="zp-btn accent" id="adAddEvent">+ 记录一件大事</button>
+    <div class="ad-row"><button class="zp-btn accent" id="adAddEvent">记录</button>
       <span class="ad-muted">迁徙、婚嫁、添丁、求学、事业……前台「历史」页按事件时间倒序排列，最新的一件在最上面。</span>
-      <a class="zp-btn ghost ad-top" href="history.php" style="text-decoration:none">查看前台 →</a></div>
+      <a class="zp-btn ghost ad-top" href="history.php" style="text-decoration:none">前往</a></div>
     <div class="ad-form" id="adEventForm" style="display:none">
       <input type="hidden" id="ev_id">
       <div><label>年代 / 日期</label><input id="ev_date" type="text" placeholder="如 1949、1985-03、1980 年代"></div>
@@ -544,7 +601,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
       <div class="full"><label>关联成员（可多选）</label><div class="ad-chk" id="ev_members"></div></div>
       <div class="full" style="display:flex;gap:10px;justify-content:flex-end">
         <button class="zp-btn ghost" id="evCancel">取消</button>
-        <button class="zp-btn accent" id="evSave">保存事件</button>
+        <button class="zp-btn accent" id="evSave">保存</button>
       </div>
     </div>
     <table class="ad-t">
@@ -567,9 +624,9 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   <!-- 相册管理 -->
   <section class="ad-panel" id="tab-album">
     <h2>相册管理</h2>
-    <div class="ad-row"><button class="zp-btn accent" id="adAddPhoto">+ 添加照片</button>
+    <div class="ad-row"><button class="zp-btn accent" id="adAddPhoto">添加</button>
       <span class="ad-muted">只存图床直链，不占本站空间；前台「相册」按错位照片墙展示，滚轮缩放、点击放大。</span>
-      <a class="zp-btn ghost ad-top" href="album.php" style="text-decoration:none">查看前台 →</a></div>
+      <a class="zp-btn ghost ad-top" href="album.php" style="text-decoration:none">前往</a></div>
     <div class="ad-form" id="adPhotoForm" style="display:none">
       <input type="hidden" id="ph_id">
       <div class="full"><label>图片链接 *（图床直链）</label>
@@ -588,7 +645,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
       <div class="full"><label>说明 / 备注</label><textarea id="ph_note" placeholder="当时的场景、谁拍的、背后的小故事…"></textarea></div>
       <div class="full" style="display:flex;gap:10px;justify-content:flex-end">
         <button class="zp-btn ghost" id="phCancel">取消</button>
-        <button class="zp-btn accent" id="phSave">保存照片</button>
+        <button class="zp-btn accent" id="phSave">保存</button>
       </div>
     </div>
     <table class="ad-t">
@@ -610,11 +667,75 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
     </table>
   </section>
 
+  <!-- 设置 -->
+  <section class="ad-panel" id="tab-settings">
+    <h2>设置</h2>
+    <h2 style="margin-top:0;font-size:14px;color:var(--muted)">启动页</h2>
+    <div class="ad-row"><label>启用启动页</label><input type="checkbox" id="su_enabled" <?= !empty($settings['startup']['enabled'])?'checked':'' ?>></div>
+    <div class="ad-row"><label>播放时机</label><select id="su_mode"><option value="first"<?= ($settings['startup']['mode']??'first')==='first'?' selected':'' ?>>首次访问</option><option value="always"<?= ($settings['startup']['mode']??'')==='always'?' selected':'' ?>>每次访问</option><option value="off"<?= ($settings['startup']['mode']??'')==='off'?' selected':'' ?>>关闭</option></select></div>
+    <div class="ad-row"><label>主标题</label><input type="text" id="su_b1" value="<?= htmlspecialchars($settings['startup']['brand1'] ?? '宗谱') ?>"></div>
+    <div class="ad-row"><label>副标题</label><input type="text" id="su_b2" value="<?= htmlspecialchars($settings['startup']['brand2'] ?? 'CLAN GENEALOGY') ?>"></div>
+    <div class="ad-row"><label>产品行</label><input type="text" id="su_b3" value="<?= htmlspecialchars($settings['startup']['brand3'] ?? 'FAMILY TREE OS') ?>"></div>
+    <div class="ad-row"><label>组织名</label><input type="text" id="su_org" value="<?= htmlspecialchars($settings['startup']['org'] ?? '家族族谱') ?>"></div>
+    <div class="ad-row">
+      <label>用户注册</label>
+      <label class="ad-switch" title="关闭后前台只能登录，不能再注册新账号">
+        <input type="checkbox" id="reg_enabled" <?= (!array_key_exists('register_enabled', $settings) || !empty($settings['register_enabled'])) ? 'checked' : '' ?>>
+        <span class="ad-switch-track"></span>
+      </label>
+      <span class="ad-muted">默认开启；关闭后前台隐藏注册入口，注册接口也会拒绝新账号。</span>
+    </div>
+
+    <h2 style="margin-top:26px">前台菜单</h2>
+    <p class="ad-muted">勾选要显示在前台顶栏的页面；「族谱管理」里启用的族谱图与下面自定义的菜单会追加在后面。</p>
+    <div class="ad-chk" id="navMenuList"></div>
+
+    <h2 style="margin-top:24px;font-size:14px;color:var(--muted)">自定义菜单</h2>
+    <p class="ad-muted">可以添加任意菜单：填写名称、链接，并选择本窗口或新窗口打开。</p>
+    <div id="menuList" class="ad-menus"></div>
+    <div class="ad-form" id="menuForm" style="display:none">
+      <input type="hidden" id="mn_id">
+      <div><label>菜单名称 *</label><input id="mn_label" type="text" placeholder="如 家训"></div>
+      <div><label>打开方式</label><select id="mn_target"><option value="_self">本窗口打开</option><option value="_blank">新窗口打开</option></select></div>
+      <div class="full"><label>链接 *</label><input id="mn_url" type="text" placeholder="如 https://example.com 或 index.php"></div>
+      <div class="full" style="display:flex;gap:10px;justify-content:flex-end">
+        <button class="zp-btn ghost" id="mnCancel">取消</button>
+        <button class="zp-btn accent" id="mnSave">保存菜单</button>
+      </div>
+    </div>
+    <div class="ad-row" style="margin-top:10px"><button class="zp-btn ghost" id="adAddMenu" type="button">添加</button></div>
+
+    <div class="ad-row" style="justify-content:flex-end;margin-top:18px"><button class="zp-btn accent" id="setSave">保存</button></div>
+  </section>
+
+  <!-- 族谱管理 -->
+  <section class="ad-panel" id="tab-trees">
+    <h2>族谱图</h2>
+    <div class="ad-row">
+      <button class="zp-btn accent" id="adAddTree">新建</button>
+      <span class="ad-muted">每张族谱图单独画、单独显示。比如「麻家」谱只显示麻家成员，「刘家」谱只显示刘家成员，互不干扰；主谱放公共成员。</span>
+    </div>
+    <div class="ad-form" id="treeForm" style="display:none">
+      <input type="hidden" id="tr_id">
+      <div><label>族谱名称 *</label><input id="tr_name" type="text" placeholder="如 麻家"></div>
+      <div><label>链接标识（可留空）</label><input id="tr_slug" type="text" placeholder="英文/数字，如 majia"></div>
+      <div class="full"><label style="display:flex;align-items:center;gap:8px;font-weight:400"><input type="checkbox" id="tr_enabled" style="width:auto" checked> 在前台菜单显示</label></div>
+      <div class="full" style="display:flex;gap:10px;justify-content:flex-end">
+        <button class="zp-btn ghost" id="trCancel">取消</button>
+        <button class="zp-btn accent" id="trSave">保存</button>
+      </div>
+    </div>
+    <table class="ad-t">
+      <thead><tr><th>名称</th><th>标识</th><th>成员数</th><th>前台显示</th><th>操作</th></tr></thead>
+      <tbody id="treeList"></tbody>
+    </table>
+  </section>
+
   <!-- 续谱审核 -->
   <section class="ad-panel" id="tab-review">
     <h2>续谱审核</h2>
     <div class="ad-row">
-      <a class="zp-btn ghost" href="submit.php" style="text-decoration:none" target="_blank">打开收集表 →</a>
+      <a class="zp-btn ghost" href="submit.php" style="text-decoration:none" target="_blank">前往</a>
       <span class="ad-muted">亲戚在「续谱」页提交的新增 / 修改都排在这里。批准即写进族谱，驳回只留档不删记录。</span>
     </div>
     <?php
@@ -639,10 +760,12 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
       $t = $isEdit ? ($curId[$s['target_id'] ?? ''] ?? null) : null;
     ?>
       <article class="ad-sub" data-sub="<?= zp_h($s['id']) ?>">
-        <header class="ad-sub-head">
+        <button type="button" class="ad-sub-sum" data-sub-toggle>
           <b><?= $isEdit ? '修正 · ' . zp_h($t['name'] ?? '（原成员已删除）') : '新增 · ' . zp_h($p['name'] ?? '') ?></b>
-          <span class="ad-muted">#<?= zp_h($s['id']) ?> · <?= zp_h($s['submitted'] ?? '') ?><?= !empty($s['submitter']['name']) ? ' · 提交人 ' . zp_h($s['submitter']['name']) : '' ?><?= !empty($s['submitter']['contact']) ? ' · ' . zp_h($s['submitter']['contact']) : '' ?></span>
-        </header>
+          <span>#<?= zp_h($s['id']) ?> · <?= zp_h($s['submitted'] ?? '') ?><?= !empty($s['submitter']['name']) ? ' · ' . zp_h($s['submitter']['name']) : '' ?></span>
+          <i><?= count($fields) ?> 项 · 展开</i>
+        </button>
+        <div class="ad-sub-body">
         <?php if (trim((string) ($s['note'] ?? '')) !== ''): ?>
           <p class="ad-sub-note">说明：<?= zp_h($s['note']) ?></p>
         <?php endif; ?>
@@ -668,8 +791,9 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
           </tbody>
         </table>
         <div class="ad-sub-act">
-          <button class="zp-btn accent" data-approve="<?= zp_h($s['id']) ?>">批准并合并</button>
+          <button class="zp-btn accent" data-approve="<?= zp_h($s['id']) ?>">确认</button>
           <button class="zp-btn ghost" data-reject="<?= zp_h($s['id']) ?>">驳回</button>
+        </div>
         </div>
       </article>
     <?php endforeach; ?>
@@ -691,6 +815,25 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
       </table>
     <?php endif; ?>
   </section>
+</div>
+
+<div class="ad-modal-mask" id="adModalMask">
+  <div class="ad-modal">
+    <div class="ad-modal-h"><b id="adModalTitle">编辑</b><button type="button" class="ad-modal-x" id="adModalX" aria-label="关闭">✕</button></div>
+    <div class="ad-modal-body" id="adModalBody"></div>
+  </div>
+</div>
+
+<div class="ad-dlg-mask" id="adDlgMask">
+  <div class="ad-dlg" role="dialog" aria-modal="true" aria-labelledby="adDlgTitle">
+    <div class="ad-dlg-t" id="adDlgTitle">请确认</div>
+    <div class="ad-dlg-m" id="adDlgMsg"></div>
+    <input class="ad-dlg-i" id="adDlgInput" type="text" style="display:none">
+    <div class="ad-dlg-a">
+      <button type="button" class="zp-btn ghost" id="adDlgCancel">取消</button>
+      <button type="button" class="zp-btn accent" id="adDlgOk">确定</button>
+    </div>
+  </div>
 </div>
 
 <div class="zp-toast" id="zpToast"></div>

@@ -14,20 +14,45 @@ if (!zp_is_admin()) {
     header('Location: index.php');
     exit;
 }
-$members = zp_load_json(MEMBERS_FILE, []);
 $settings = zp_load_json(SETTINGS_FILE, zp_default_settings());
+// 多族谱图：只加载当前谱的成员，各谱分别绘制、互不干扰
+$treeSlug = preg_replace('/[^\w\-]/', '', (string) ($_GET['tree'] ?? ''));
+$curTree = $treeSlug === '' ? null : zp_tree_by_slug($settings, $treeSlug);
+if ($treeSlug !== '' && !$curTree) {
+    header('Location: editor.php');
+    exit;
+}
+$treeId = $curTree ? $curTree['slug'] : '';
+$allMembers = zp_load_json(MEMBERS_FILE, []);
+$members = array_values(array_filter($allMembers, function ($m) use ($treeId) {
+    return (string) ($m['tree_id'] ?? '') === $treeId;
+}));
+// 新成员编号要全局唯一（跨族谱也不重复）
+$maxSeq = 0;
+foreach ($allMembers as $m) {
+    if (preg_match('/^m(\d+)$/', (string) ($m['id'] ?? ''), $mm)) $maxSeq = max($maxSeq, (int) $mm[1]);
+}
+$allTrees = zp_trees($settings);
 $u = zp_current_user();
 $me = $u['member_id'] ?? null;
 $ed = [
     'members'    => $members,
     'settings'   => $settings,
     'me'         => $me,
+    'tree'       => $treeId,
+    'nextSeq'    => $maxSeq,
+    'treeName'   => $curTree ? $curTree['name'] : '主谱',
+    'trees'      => array_merge([['id' => '', 'name' => '主谱', 'slug' => '', 'enabled' => true]], $allTrees),
     'layout'     => $settings['layout'] ?? 'horizontal',
     'layoutMode' => zp_layout_mode($settings),
     'styles'     => (object) ($settings['edge_styles'] ?? []),
     'arrows'     => (object) ($settings['edge_arrows'] ?? []),
     'freeEdges'  => $settings['free_edges'] ?? [],
 ];
+// 切换按钮只显示族谱名首字（主谱 → 主，麻家 → 麻）
+$treeInitial = function_exists('mb_substr')
+    ? mb_substr($ed['treeName'], 0, 1, 'UTF-8')
+    : substr($ed['treeName'], 0, 1);
 
 /** 14px 描边图标（不用表情符号，保持简约） */
 function ed_icon($name) {
@@ -45,6 +70,8 @@ function ed_icon($name) {
         'arrow'    => '<path d="M2.6 8h9.4"/><path d="M8.6 4.6 12 8l-3.4 3.4"/>',
         'fit'      => '<path d="M2.6 6V2.6H6M10 2.6h3.4V6M13.4 10v3.4H10M6 13.4H2.6V10"/>',
         'tree'     => '<path d="M8 2.6v4.2M8 6.8H4.4v3M8 6.8h3.6v3"/>',
+        'back'     => '<path d="M9.8 3.2 5 8l4.8 4.8"/><path d="M5.4 8h7"/>',
+        'logout'   => '<path d="M6.2 3.2H3.4v9.6h2.8"/><path d="M8.6 8h4.4"/><path d="M10.8 5.8 13 8l-2.2 2.2"/>',
     ];
     return '<svg class="ed-i" viewBox="0 0 16 16" aria-hidden="true">' . ($p[$name] ?? '') . '</svg>';
 }
@@ -69,15 +96,15 @@ function ed_icon($name) {
     <a href="history.php">历史</a>
   </nav>
   <div class="spacer"></div>
-  <a class="zp-btn" href="admin.php">← 返回后台</a>
-  <button class="zp-btn ghost" id="edLogout">退出</button>
+  <a class="zp-btn icon-only" href="admin.php" title="返回后台" aria-label="返回后台"><?= ed_icon('back') ?></a>
+  <button class="zp-btn ghost icon-only" id="edLogout" title="退出" aria-label="退出"><?= ed_icon('logout') ?></button>
 </header>
 
 <div class="ed-toolbar">
   <div class="ed-tools">
     <div class="ed-grp">
       <span class="ed-grp-t">模式</span>
-      <div class="ed-seg" id="edModes">
+      <div class="ed-seg ed-modes is-collapsed" id="edModes">
         <button type="button" class="ed-mode on" data-mode="move" title="点选人物 / 线条，拖空白处框选，拖人物移动"><?= ed_icon('select') ?>选择</button>
         <button type="button" class="ed-mode" data-mode="hand" title="抓手：拖动平移画布（也可按住空格）"><?= ed_icon('hand') ?>抓手</button>
         <button type="button" class="ed-mode" data-mode="link" title="依次点两个人，新建一根线"><?= ed_icon('link') ?>连线</button>
@@ -87,22 +114,37 @@ function ed_icon($name) {
     </div>
     <div class="ed-grp">
       <span class="ed-grp-t">排列</span>
-      <div class="ed-seg" id="edOrient">
+      <div class="ed-seg ed-orients is-collapsed" id="edOrient">
         <button type="button" data-orient="horizontal" title="长辈在左，一代一列"><?= ed_icon('col') ?>横排</button>
         <button type="button" data-orient="vertical" title="长辈在上，一代一行"><?= ed_icon('row') ?>竖排</button>
       </div>
     </div>
     <div class="ed-grp">
       <span class="ed-grp-t">吸附</span>
-      <label class="ed-check"><input type="checkbox" id="edSnap" checked><span>对齐辅助线</span></label>
-      <span class="ed-layout-state" id="edLayoutState">自动排列</span>
+      <label class="ed-switch" title="对齐辅助线"><input type="checkbox" id="edSnap" checked><span class="ed-switch-track"></span></label>
     </div>
   </div>
   <div class="ed-actions">
-    <button class="zp-btn ghost" id="edFit"><?= ed_icon('fit') ?>适应屏幕</button>
-    <button class="zp-btn ghost" id="edAuto"><?= ed_icon('tree') ?>自动排列</button>
-    <button class="zp-btn" id="edAddNode"><?= ed_icon('plus') ?>添加成员</button>
-    <button class="zp-btn accent" id="edSave">保存布局</button>
+    <label class="ed-toggle" title="适应屏幕：缩放画布让全谱刚好显示">
+      <span class="ed-toggle-t">适应</span>
+      <span class="ed-switch"><input type="checkbox" id="edFit"><span class="ed-switch-track"></span></span>
+    </label>
+    <label class="ed-toggle" title="自动排列：打开后按辈分重排；关闭后自由摆放">
+      <span class="ed-toggle-t">自动排列</span>
+      <span class="ed-switch"><input type="checkbox" id="edAuto" checked><span class="ed-switch-track"></span></span>
+    </label>
+    <button class="zp-btn" id="edAddNode">添加</button>
+    <button class="zp-btn accent" id="edSave">保存</button>
+    <button class="zp-btn" id="edTreeSwitch" title="切换族谱图：<?= htmlspecialchars($ed['treeName']) ?>"><?= htmlspecialchars($treeInitial) ?></button>
+  </div>
+</div>
+
+<div class="ed-tree-pop" id="edTreePop" hidden>
+  <div class="ed-tree-pop-h">切换族谱图</div>
+  <div class="ed-tree-pop-list">
+    <?php foreach ($ed['trees'] as $t): ?>
+      <a class="ed-tree-item<?= $t['slug'] === $treeId ? ' on' : '' ?>" href="editor.php?tree=<?= htmlspecialchars($t['slug']) ?>"><?= htmlspecialchars($t['name']) ?></a>
+    <?php endforeach; ?>
   </div>
 </div>
 

@@ -13,9 +13,52 @@
     }).then(function (r) { return r.json(); }).then(cb).catch(function () { toast('网络错误'); });
   }
   function toast(msg) { var t = document.getElementById('zpToast'); t.textContent = msg; t.classList.add('on'); setTimeout(function () { t.classList.remove('on'); }, 2200); }
+
+  /* ---------- 内置确认 / 输入弹窗（替代浏览器 confirm / prompt） ---------- */
+  var askDlg = (function () {
+    var mask = document.getElementById('adDlgMask');
+    var titleEl = document.getElementById('adDlgTitle');
+    var msgEl = document.getElementById('adDlgMsg');
+    var input = document.getElementById('adDlgInput');
+    var okBtn = document.getElementById('adDlgOk');
+    var cancelBtn = document.getElementById('adDlgCancel');
+    var cb = null, isPrompt = false;
+    if (!mask) return { open: function (o, done) { done(o && o.value !== undefined ? window.prompt(o.message || '', o.value || '') : window.confirm(o.message || '')); } };
+    function close() { mask.classList.remove('on'); cb = null; }
+    function open(opts, done) {
+      cb = done;
+      isPrompt = Object.prototype.hasOwnProperty.call(opts, 'value');
+      titleEl.textContent = opts.title || '请确认';
+      msgEl.textContent = opts.message || '';
+      msgEl.style.display = opts.message ? '' : 'none';
+      input.style.display = isPrompt ? 'block' : 'none';
+      input.value = isPrompt ? (opts.value || '') : '';
+      okBtn.textContent = opts.okText || '确定';
+      cancelBtn.textContent = opts.cancelText || '取消';
+      mask.classList.add('on');
+      setTimeout(function () { if (isPrompt) { input.focus(); input.select(); } else okBtn.focus(); }, 30);
+    }
+    function finish(val) { var f = cb; close(); if (f) f(val); }
+    okBtn.addEventListener('click', function () { finish(isPrompt ? input.value : true); });
+    cancelBtn.addEventListener('click', function () { finish(isPrompt ? null : false); });
+    mask.addEventListener('click', function (e) { if (e.target === mask) finish(isPrompt ? null : false); });
+    document.addEventListener('keydown', function (e) {
+      if (!mask.classList.contains('on')) return;
+      if (e.key === 'Escape') { e.preventDefault(); finish(isPrompt ? null : false); }
+      else if (e.key === 'Enter') { e.preventDefault(); finish(isPrompt ? input.value : true); }
+    });
+    return { open: open };
+  })();
+  function ask(opts, cb) { askDlg.open(opts || {}, cb || function () {}); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function byId(id) { return STATE.members.find(function (m) { return m.id === id; }); }
   function nameOf(id) { var m = byId(id); return m ? m.name : '—'; }
+  function treeName(slug) {
+    if (!slug) return '主谱';
+    var ts = (STATE.settings && STATE.settings.trees) || [];
+    var t = ts.filter(function (x) { return x.slug === slug || x.id === slug; })[0];
+    return t ? t.name : '主谱';
+  }
 
   /* ---------- 通用：图片预览（头像 / 相册链接） ---------- */
   function avaCell(url, name) {
@@ -104,6 +147,7 @@
       tr.innerHTML =
         '<td>' + avaCell(m.avatar, m.name) + '</td>' +
         '<td>' + esc(m.name) + '</td>' +
+        '<td>' + esc(treeName(m.tree_id)) + '</td>' +
         '<td>' + (m.zi_bei ? esc(m.zi_bei) : '—') + '</td>' +
         '<td>' + (m.gender === 'female' ? '女' : '男') + '</td>' +
         '<td>' + (m.birth || '?') + (m.death ? ' ～ ' + m.death : '') + '</td>' +
@@ -112,15 +156,16 @@
         '<td><span class="ad-act" data-edit="' + m.id + '">编辑</span><span class="ad-act del" data-del="' + m.id + '">删除</span></td>';
       tb.appendChild(tr);
     });
-    if (!list.length) tb.innerHTML = '<tr class="ad-empty"><td colspan="8">没有匹配的成员</td></tr>';
+    if (!list.length) tb.innerHTML = '<tr class="ad-empty"><td colspan="9">没有匹配的成员</td></tr>';
     tb.querySelectorAll('[data-edit]').forEach(function (e) {
       e.addEventListener('click', function () { openMemberForm(e.dataset.edit); });
     });
     tb.querySelectorAll('[data-del]').forEach(function (e) {
       e.addEventListener('click', function () {
-        if (confirm('确定删除「' + nameOf(e.dataset.del) + '」？相关亲属指向会一并清理。')) {
+        ask({ message: '确定删除「' + nameOf(e.dataset.del) + '」？相关亲属指向会一并清理。', okText: '删除' }, function (ok) {
+          if (!ok) return;
           api('delete_member', { id: e.dataset.del }, function (r) { if (r.ok) { toast('已删除'); loadAll(); } else toast(r.msg || '删除失败'); });
-        }
+        });
       });
     });
   }
@@ -136,6 +181,7 @@
       document.getElementById('m_name').value = m.name || '';
       document.getElementById('m_zibei').value = m.zi_bei || '';
       document.getElementById('m_gender').value = m.gender || 'male';
+      document.getElementById('m_tree').value = m.tree_id || '';
       document.getElementById('m_birth').value = m.birth || '';
       document.getElementById('m_death').value = m.death || '';
       document.getElementById('m_father').value = m.father_id || '';
@@ -150,6 +196,7 @@
       document.getElementById('m_id').value = '';
       ['m_name','m_zibei','m_birth','m_death','m_bio','m_avatar'].forEach(function (k) { document.getElementById(k).value = ''; });
       document.getElementById('m_gender').value = 'male';
+      document.getElementById('m_tree').value = '';
       document.getElementById('m_father').value = '';
       document.getElementById('m_mother').value = '';
       document.getElementById('m_order').value = 1;
@@ -170,6 +217,7 @@
       name: document.getElementById('m_name').value.trim(),
       zi_bei: document.getElementById('m_zibei').value.trim(),
       gender: document.getElementById('m_gender').value,
+      tree_id: document.getElementById('m_tree').value || '',
       birth: document.getElementById('m_birth').value.trim(),
       death: document.getElementById('m_death').value.trim(),
       father_id: document.getElementById('m_father').value || '',
@@ -184,23 +232,177 @@
     api('save_member', data, function (r) { if (r.ok) { toast('已保存'); document.getElementById('adMemberForm').style.display = 'none'; loadAll(); } else toast(r.msg || '保存失败'); });
   });
 
-  /* ---------- 字辈 / 排列 / 启动页 ---------- */
+  /* ---------- 字辈 / 排列 ---------- */
   document.getElementById('zbSave').addEventListener('click', function () {
     var raw = document.getElementById('zb_list').value;
     var zb = raw.split(/[\s,，、]+/).map(function (s) { return s.trim(); }).filter(function (s) { return s; });
     var data = {
       zi_bei: zb,
-      layout: document.getElementById('zb_layout').value,
+      layout: document.getElementById('zb_layout').value
+    };
+    api('save_settings', data, function (r) { if (r.ok) { toast('已保存'); loadAll(); } else toast(r.msg || '保存失败'); });
+  });
+
+  /* ---------- 设置：启动页 / 前台菜单 ---------- */
+  var NAV_ITEMS = [
+    ['tree', '族谱'], ['quotes', '语录'], ['album', '相册'], ['history', '历史'],
+    ['land', '土地'], ['grave', '坟茔'], ['gifts', '礼尚往来'], ['submit', '续谱']
+  ];
+  function renderNavMenu() {
+    var box = document.getElementById('navMenuList');
+    if (!box) return;
+    var hidden = (STATE.settings && STATE.settings.nav_hidden) || [];
+    box.innerHTML = NAV_ITEMS.map(function (it) {
+      return '<label><input type="checkbox" value="' + it[0] + '"' + (hidden.indexOf(it[0]) === -1 ? ' checked' : '') + '>' + it[1] + '</label>';
+    }).join('');
+  }
+  var setSave = document.getElementById('setSave');
+  if (setSave) setSave.addEventListener('click', function () {
+    var hidden = [];
+    document.querySelectorAll('#navMenuList input[type=checkbox]').forEach(function (c) { if (!c.checked) hidden.push(c.value); });
+    var regEl = document.getElementById('reg_enabled');
+    var data = {
+      nav_hidden: hidden,
+      register_enabled: regEl ? regEl.checked : true,
       startup: {
         enabled: document.getElementById('su_enabled').checked,
         mode: document.getElementById('su_mode').value,
         brand1: document.getElementById('su_b1').value,
         brand2: document.getElementById('su_b2').value,
         brand3: document.getElementById('su_b3').value,
-        org: document.getElementById('su_org').value,
+        org: document.getElementById('su_org').value
       }
     };
-    api('save_settings', data, function (r) { if (r.ok) { toast('已保存'); loadAll(); } else toast(r.msg || '保存失败'); });
+    api('save_settings', data, function (r) { if (r.ok) { toast('设置已保存'); loadAll(); } else toast(r.msg || '保存失败'); });
+  });
+
+  /* ---------- 族谱图管理 ---------- */
+  function trees() { return (STATE.settings && STATE.settings.trees) || []; }
+  function treeCount(slug) {
+    return STATE.members.filter(function (m) { return (m.tree_id || '') === slug; }).length;
+  }
+  function renderTrees() {
+    var tb = document.getElementById('treeList');
+    if (!tb) return;
+    tb.innerHTML = '';
+    trees().forEach(function (t) {
+      var slug = t.slug || t.id;
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td>' + esc(t.name) + '</td>' +
+        '<td class="ad-muted">' + esc(slug) + '</td>' +
+        '<td class="ad-muted">' + treeCount(slug) + '</td>' +
+        '<td>' + (t.enabled ? '是' : '否') + '</td>' +
+        '<td><a class="ad-act" href="editor.php?tree=' + encodeURIComponent(slug) + '">画布</a>' +
+        '<a class="ad-act" href="index.php?tree=' + encodeURIComponent(slug) + '" target="_blank">前台</a>' +
+        '<span class="ad-act" data-tredit="' + esc(t.id) + '">编辑</span>' +
+        '<span class="ad-act del" data-trdel="' + esc(t.id) + '">删除</span></td>';
+      tb.appendChild(tr);
+    });
+    if (!trees().length) tb.innerHTML = '<tr class="ad-empty"><td colspan="5">还没有族谱图，点上方「新建族谱图」添加。</td></tr>';
+    tb.querySelectorAll('[data-tredit]').forEach(function (e) { e.addEventListener('click', function () { openTree(e.dataset.tredit); }); });
+    tb.querySelectorAll('[data-trdel]').forEach(function (e) {
+      e.addEventListener('click', function () {
+        ask({ message: '删除这张族谱图？谱内成员会保留，但不再显示，需要时可重新建同名图恢复。', okText: '删除' }, function (ok) {
+          if (!ok) return;
+          var list = trees().filter(function (t) { return t.id !== e.dataset.trdel; });
+          saveTrees(list, '已删除');
+        });
+      });
+    });
+  }
+  function openTree(id) {
+    var t = trees().filter(function (x) { return x.id === id; })[0] || { id: '', name: '', slug: '', enabled: true };
+    document.getElementById('tr_id').value = t.id || '';
+    document.getElementById('tr_name').value = t.name || '';
+    document.getElementById('tr_slug').value = t.slug || '';
+    document.getElementById('tr_enabled').checked = t.enabled !== false;
+    document.getElementById('treeForm').style.display = 'grid';
+  }
+  function saveTrees(list, msg) {
+    api('save_settings', { trees: list }, function (r) {
+      if (r.ok) { toast(msg || '已保存'); loadAll(); } else toast(r.msg || '保存失败');
+    });
+  }
+  var addTree = document.getElementById('adAddTree');
+  if (addTree) addTree.addEventListener('click', function () { openTree(''); });
+  var trCancel = document.getElementById('trCancel');
+  if (trCancel) trCancel.addEventListener('click', function () { document.getElementById('treeForm').style.display = 'none'; });
+  var trSave = document.getElementById('trSave');
+  if (trSave) trSave.addEventListener('click', function () {
+    var name = document.getElementById('tr_name').value.trim();
+    if (!name) { toast('请填写族谱名称'); return; }
+    var id = document.getElementById('tr_id').value || ('tr' + Date.now());
+    var item = {
+      id: id, name: name,
+      slug: document.getElementById('tr_slug').value.trim(),
+      enabled: document.getElementById('tr_enabled').checked
+    };
+    var list = trees().slice();
+    var idx = -1;
+    list.forEach(function (t, i) { if (t.id === id) idx = i; });
+    if (idx >= 0) list[idx] = item; else list.push(item);
+    document.getElementById('treeForm').style.display = 'none';
+    saveTrees(list, '族谱图已保存');
+  });
+
+  /* ---------- 自定义前台菜单 ---------- */
+  function menus() { return (STATE.settings && STATE.settings.menus) || []; }
+  function renderMenus() {
+    var box = document.getElementById('menuList');
+    if (!box) return;
+    box.innerHTML = '';
+    var list = menus();
+    list.forEach(function (m) {
+      var row = document.createElement('div');
+      row.className = 'ad-menu-row';
+      row.innerHTML = '<b>' + esc(m.label) + '</b>' +
+        '<span class="u">' + esc(m.url) + '</span>' +
+        '<span class="ad-muted">' + (m.target === '_blank' ? '新窗口' : '本窗口') + '</span>' +
+        '<span class="ad-act" data-mnedit="' + esc(m.id) + '">编辑</span>' +
+        '<span class="ad-act del" data-mndel="' + esc(m.id) + '">删除</span>';
+      box.appendChild(row);
+    });
+    if (!list.length) box.innerHTML = '<p class="ad-muted">还没有自定义菜单。</p>';
+    box.querySelectorAll('[data-mnedit]').forEach(function (e) { e.addEventListener('click', function () { openMenu(e.dataset.mnedit); }); });
+    box.querySelectorAll('[data-mndel]').forEach(function (e) {
+      e.addEventListener('click', function () {
+        ask({ message: '删除这个菜单？', okText: '删除' }, function (ok) {
+          if (!ok) return;
+          saveMenus(menus().filter(function (m) { return m.id !== e.dataset.mndel; }), '已删除');
+        });
+      });
+    });
+  }
+  function openMenu(id) {
+    var m = menus().filter(function (x) { return x.id === id; })[0] || { id: '', label: '', url: '', target: '_self' };
+    document.getElementById('mn_id').value = m.id || '';
+    document.getElementById('mn_label').value = m.label || '';
+    document.getElementById('mn_url').value = m.url || '';
+    document.getElementById('mn_target').value = m.target === '_blank' ? '_blank' : '_self';
+    document.getElementById('menuForm').style.display = 'grid';
+  }
+  function saveMenus(list, msg) {
+    api('save_settings', { menus: list }, function (r) {
+      if (r.ok) { toast(msg || '已保存'); loadAll(); } else toast(r.msg || '保存失败');
+    });
+  }
+  var addMenu = document.getElementById('adAddMenu');
+  if (addMenu) addMenu.addEventListener('click', function () { openMenu(''); });
+  var mnCancel = document.getElementById('mnCancel');
+  if (mnCancel) mnCancel.addEventListener('click', function () { document.getElementById('menuForm').style.display = 'none'; });
+  var mnSave = document.getElementById('mnSave');
+  if (mnSave) mnSave.addEventListener('click', function () {
+    var label = document.getElementById('mn_label').value.trim();
+    var url = document.getElementById('mn_url').value.trim();
+    if (!label || !url) { toast('名称和链接都要填'); return; }
+    var id = document.getElementById('mn_id').value || ('mn' + Date.now());
+    var item = { id: id, label: label, url: url, target: document.getElementById('mn_target').value };
+    var list = menus().slice();
+    var idx = -1;
+    list.forEach(function (m, i) { if (m.id === id) idx = i; });
+    if (idx >= 0) list[idx] = item; else list.push(item);
+    document.getElementById('menuForm').style.display = 'none';
+    saveMenus(list, '菜单已保存');
   });
 
   /* ---------- 连线类型（可增删改） ---------- */
@@ -289,7 +491,10 @@
     if (!list.length) tb.innerHTML = '<tr class="ad-empty"><td colspan="5">没有匹配的用户</td></tr>';
     tb.querySelectorAll('[data-uedit]').forEach(function (e) { e.addEventListener('click', function () { openUserForm(e.dataset.uedit); }); });
     tb.querySelectorAll('[data-udel]').forEach(function (e) { e.addEventListener('click', function () {
-      if (confirm('确定删除该用户？')) api('delete_user', { id: e.dataset.udel }, function (r) { if (r.ok) { toast('已删除'); loadAll(); } else toast(r.msg || '删除失败'); });
+      ask({ message: '确定删除该用户？', okText: '删除' }, function (ok) {
+        if (!ok) return;
+        api('delete_user', { id: e.dataset.udel }, function (r) { if (r.ok) { toast('已删除'); loadAll(); } else toast(r.msg || '删除失败'); });
+      });
     }); });
   }
   function openUserForm(id) {
@@ -356,9 +561,11 @@
     });
     tb.querySelectorAll('[data-qdel]').forEach(function (e) {
       e.addEventListener('click', function () {
-        if (!confirm('确定删除这条语录？')) return;
-        api('delete_quote', { id: e.dataset.qdel }, function (r) {
-          if (r.ok) { toast('已删除'); loadAll(); } else toast(r.msg || '删除失败');
+        ask({ message: '确定删除这条语录？', okText: '删除' }, function (ok) {
+          if (!ok) return;
+          api('delete_quote', { id: e.dataset.qdel }, function (r) {
+            if (r.ok) { toast('已删除'); loadAll(); } else toast(r.msg || '删除失败');
+          });
         });
       });
     });
@@ -431,9 +638,11 @@
     });
     tb.querySelectorAll('[data-evdel]').forEach(function (e) {
       e.addEventListener('click', function () {
-        if (!confirm('确定删除这条历史记录？')) return;
-        api('delete_event', { id: e.dataset.evdel }, function (r) {
-          if (r.ok) { toast('已删除'); loadAll(); } else toast(r.msg || '删除失败');
+        ask({ message: '确定删除这条历史记录？', okText: '删除' }, function (ok) {
+          if (!ok) return;
+          api('delete_event', { id: e.dataset.evdel }, function (r) {
+            if (r.ok) { toast('已删除'); loadAll(); } else toast(r.msg || '删除失败');
+          });
         });
       });
     });
@@ -507,9 +716,11 @@
     });
     tb.querySelectorAll('[data-phdel]').forEach(function (e) {
       e.addEventListener('click', function () {
-        if (!confirm('确定从相册删除这张照片？（只删链接，不影响图床上的原图）')) return;
-        api('delete_photo', { id: e.dataset.phdel }, function (r) {
-          if (r.ok) { toast('已删除'); loadAll(); } else toast(r.msg || '删除失败');
+        ask({ message: '确定从相册删除这张照片？（只删链接，不影响图床上的原图）', okText: '删除' }, function (ok) {
+          if (!ok) return;
+          api('delete_photo', { id: e.dataset.phdel }, function (r) {
+            if (r.ok) { toast('已删除'); loadAll(); } else toast(r.msg || '删除失败');
+          });
         });
       });
     });
@@ -719,10 +930,12 @@
     });
     tb.querySelectorAll('[data-lddel]').forEach(function (e) {
       e.addEventListener('click', function () {
-        if (!confirm('确定删除这块地的记录？')) return;
-        api('delete_land', { id: e.getAttribute('data-lddel') }, function (r) {
-          if (r.ok) { toast('已删除'); api('list_lands', {}, function (x) { if (x.ok) { lands = x.lands; renderLands(); } }); }
-          else toast(r.msg || '删除失败');
+        ask({ message: '确定删除这块地的记录？', okText: '删除' }, function (ok) {
+          if (!ok) return;
+          api('delete_land', { id: e.getAttribute('data-lddel') }, function (r) {
+            if (r.ok) { toast('已删除'); api('list_lands', {}, function (x) { if (x.ok) { lands = x.lands; renderLands(); } }); }
+            else toast(r.msg || '删除失败');
+          });
         });
       });
     });
@@ -809,10 +1022,12 @@
     });
     tb.querySelectorAll('[data-gvdel]').forEach(function (e) {
       e.addEventListener('click', function () {
-        if (!confirm('确定删除这座坟的记录？')) return;
-        api('delete_grave', { id: e.getAttribute('data-gvdel') }, function (r) {
-          if (r.ok) { toast('已删除'); api('list_graves', {}, function (x) { if (x.ok) { graves = x.graves; renderGraves(); } }); }
-          else toast(r.msg || '删除失败');
+        ask({ message: '确定删除这座坟的记录？', okText: '删除' }, function (ok) {
+          if (!ok) return;
+          api('delete_grave', { id: e.getAttribute('data-gvdel') }, function (r) {
+            if (r.ok) { toast('已删除'); api('list_graves', {}, function (x) { if (x.ok) { graves = x.graves; renderGraves(); } }); }
+            else toast(r.msg || '删除失败');
+          });
         });
       });
     });
@@ -823,7 +1038,7 @@
 
   function loadAll() {
     api('get_tree', {}, function (r) {
-      if (r.ok) { STATE.members = r.members; STATE.settings = r.settings; fillZibeiDatalist(); renderMembers(); }
+      if (r.ok) { STATE.members = r.members; STATE.settings = r.settings; fillZibeiDatalist(); renderMembers(); renderTrees(); renderNavMenu(); renderMenus(); }
     });
     api('list_users', {}, function (r) { if (r.ok) { users = r.users; renderUsers(); } });
     api('list_quotes', {}, function (r) { if (r.ok) { quotes = r.quotes; renderQuotes(); } });
@@ -878,9 +1093,11 @@
         '<span class="ad-act del" data-gdel="' + b.id + '">删除</span>';
       row.querySelector('[data-gedit]').addEventListener('click', function () { openGiftBook(b.id); });
       row.querySelector('[data-gdel]').addEventListener('click', function () {
-        if (!confirm('删除礼簿会连同里面的记录一起删除，确定？')) return;
-        api('delete_gift_book', { id: b.id }, function (r) {
-          if (r.ok) { toast('礼簿已删除'); giftReload(); } else toast(r.msg || '删除失败');
+        ask({ message: '删除礼簿会连同里面的记录一起删除，确定？', okText: '删除' }, function (ok) {
+          if (!ok) return;
+          api('delete_gift_book', { id: b.id }, function (r) {
+            if (r.ok) { toast('礼簿已删除'); giftReload(); } else toast(r.msg || '删除失败');
+          });
         });
       });
       box.appendChild(row);
@@ -914,9 +1131,11 @@
     });
     tb.querySelectorAll('[data-gedel]').forEach(function (x) {
       x.addEventListener('click', function () {
-        if (!confirm('删除这条记录？')) return;
-        api('delete_gift_entry', { id: x.dataset.gedel }, function (r) {
-          if (r.ok) { toast('已删除'); giftReload(); } else toast(r.msg || '删除失败');
+        ask({ message: '删除这条记录？', okText: '删除' }, function (ok) {
+          if (!ok) return;
+          api('delete_gift_entry', { id: x.dataset.gedel }, function (r) {
+            if (r.ok) { toast('已删除'); giftReload(); } else toast(r.msg || '删除失败');
+          });
         });
       });
     });
@@ -1011,28 +1230,133 @@
   /* ---------- 续谱审核 ---------- */
   document.querySelectorAll('[data-approve]').forEach(function (b) {
     b.addEventListener('click', function () {
-      if (!confirm('批准后这条会直接写进族谱，确定？')) return;
-      b.disabled = true;
-      api('review_submission', { id: b.dataset.approve, action: 'approve' }, function (r) {
-        toast(r.msg || (r.ok ? '已合并' : '操作失败'));
-        if (r.ok) setTimeout(function () { location.reload(); }, 600); else b.disabled = false;
+      ask({ message: '批准后这条会直接写进族谱，确定？', okText: '批准' }, function (ok) {
+        if (!ok) return;
+        b.disabled = true;
+        api('review_submission', { id: b.dataset.approve, action: 'approve' }, function (r) {
+          toast(r.msg || (r.ok ? '已合并' : '操作失败'));
+          if (r.ok) setTimeout(function () { location.reload(); }, 600); else b.disabled = false;
+        });
       });
     });
   });
   document.querySelectorAll('[data-reject]').forEach(function (b) {
     b.addEventListener('click', function () {
-      var note = prompt('驳回原因（可留空，只做留档）：', '');
-      if (note === null) return;
-      b.disabled = true;
-      api('review_submission', { id: b.dataset.reject, action: 'reject', note: note }, function (r) {
-        toast(r.msg || '已驳回');
-        if (r.ok) setTimeout(function () { location.reload(); }, 600); else b.disabled = false;
+      ask({ title: '驳回续谱', message: '驳回原因（可留空，只做留档）：', value: '', okText: '确定驳回' }, function (note) {
+        if (note === null) return;
+        b.disabled = true;
+        api('review_submission', { id: b.dataset.reject, action: 'reject', note: note }, function (r) {
+          toast(r.msg || '已驳回');
+          if (r.ok) setTimeout(function () { location.reload(); }, 600); else b.disabled = false;
+        });
       });
     });
   });
 
+  /* ---------- 所有编辑表单统一用弹窗 ---------- */
+  (function () {
+    var mask = document.getElementById('adModalMask');
+    var body = document.getElementById('adModalBody');
+    var titleEl = document.getElementById('adModalTitle');
+    var xBtn = document.getElementById('adModalX');
+    if (!mask || !body) return;
+    var TITLES = {
+      adMemberForm: '成员资料', adUserForm: '用户账号', adQuoteForm: '语录',
+      adEventForm: '历史事件', adPhotoForm: '照片', adLandForm: '土地',
+      adGraveForm: '坟茔', giftBookForm: '礼簿', giftEntryForm: '随礼记录', treeForm: '族谱图', menuForm: '自定义菜单'
+    };
+    var homes = new Map();
+    var cur = null;
+    document.querySelectorAll('.ad-form').forEach(function (f) {
+      homes.set(f, { p: f.parentNode, n: f.nextSibling });
+    });
+    function restore(f) {
+      var h = homes.get(f);
+      if (h && h.p) h.p.insertBefore(f, h.n && h.n.parentNode === h.p ? h.n : null);
+    }
+    function close() {
+      if (!cur) return;
+      var f = cur; cur = null;
+      f.style.display = 'none';
+      restore(f);
+      mask.classList.remove('on');
+      document.body.style.overflow = '';
+    }
+    function open(f) {
+      if (cur && cur !== f) { cur.style.display = 'none'; restore(cur); }
+      cur = f;
+      titleEl.textContent = TITLES[f.id] || '编辑';
+      body.appendChild(f);
+      mask.classList.add('on');
+      document.body.style.overflow = 'hidden';
+    }
+    document.querySelectorAll('.ad-form').forEach(function (f) {
+      new MutationObserver(function () {
+        var shown = f.style.display && f.style.display !== 'none';
+        if (shown && cur !== f) open(f);
+        else if (!shown && cur === f) close();
+      }).observe(f, { attributes: true, attributeFilter: ['style'] });
+    });
+    xBtn.addEventListener('click', close);
+    mask.addEventListener('click', function (e) { if (e.target === mask) close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && cur) close(); });
+    window.__adCloseModal = close;
+  })();
+
+  /* ---------- 续谱审核：紧凑行，点击展开 ---------- */
+  document.querySelectorAll('[data-sub-toggle]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var box = b.closest('.ad-sub');
+      box.classList.toggle('open');
+      b.querySelector('i').textContent = box.classList.contains('open') ? '收起' : '展开';
+    });
+  });
+
+  /* 后台表单：把输入框上方的提示文字收进 placeholder，节省纵向空间 */
+  function inlineFormLabels() {
+    document.querySelectorAll('.ad-form').forEach(function (form) {
+      form.querySelectorAll('label').forEach(function (lb) {
+        if (lb.querySelector('input,select,textarea')) return;  // 勾选/单选标签不动
+        var f = lb.nextElementSibling;
+        if (!f) return;
+        var txt = (lb.textContent || '').replace(/\s*\*+\s*$/, '').trim();
+        if (!txt) return;
+        var tag = f.tagName.toLowerCase();
+        // 下拉 / 数字框：把标签做成框内前缀，整体仍是一个输入框
+        if (tag === 'select' || (tag === 'input' && f.type === 'number')) {
+          if (f.parentNode && f.parentNode.classList.contains('ad-infield')) { lb.style.display = 'none'; return; }
+          var wrap = document.createElement('div');
+          wrap.className = 'ad-infield';
+          var t = document.createElement('span');
+          t.className = 'ad-infield-t';
+          t.textContent = txt;
+          f.parentNode.insertBefore(wrap, f);
+          wrap.appendChild(t);
+          wrap.appendChild(f);
+          lb.style.display = 'none';
+          return;
+        }
+        if (tag === 'input' || tag === 'textarea') {
+          if (f.type === 'hidden' || f.type === 'checkbox' || f.type === 'radio') return;
+          f.placeholder = f.placeholder ? txt + ' · ' + f.placeholder : txt;
+          lb.style.display = 'none';
+          return;
+        }
+        // 标签后面是容器（如头像预览行）：把提示塞进容器里的文本框
+        if (f.querySelector) {
+          var inner = f.querySelector('input[type=text],input:not([type]),textarea');
+          if (inner) {
+            inner.placeholder = inner.placeholder ? txt + ' · ' + inner.placeholder : txt;
+            lb.style.display = 'none';
+          }
+        }
+      });
+    });
+  }
+
   // 初始渲染
   fillZibeiDatalist();
+  inlineFormLabels();
   bindPreview('m_avatar', 'm_avatar_prev', '未设置');
   bindPreview('ph_url', 'ph_prev', '预览');
   renderMembers();
@@ -1041,6 +1365,9 @@
   renderPhotos();
   renderLands();
   renderGraves();
+  renderTrees();
+  renderNavMenu();
+  renderMenus();
   var hashTab = (location.hash || '').replace(/^#/, '');
   if (hashTab) activateTab(hashTab);
   loadAll(); // 拉取最新成员、用户、语录、历史

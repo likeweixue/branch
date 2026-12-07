@@ -101,7 +101,7 @@ function zp_grave_types() {
 }
 
 /** 清洗颜色值：只接受 #rgb / #rrggbb，非法则回退 */
-function zp_clean_color($c, $fallback = '#cfd3d8') {
+function zp_clean_color($c, $fallback = '#1f1f1f') {
     $c = trim((string) $c);
     if (preg_match('/^#([0-9a-f]{3}|[0-9a-f]{6})$/i', $c)) return strtolower($c);
     if (preg_match('/^([0-9a-f]{3}|[0-9a-f]{6})$/i', $c)) return '#' . strtolower($c);
@@ -120,7 +120,7 @@ function zp_line_types($settings) {
         // 兼容旧数据：从 lines.parent / lines.marriage 迁移
         $lines = $settings['lines'] ?? [];
         $types = [
-            ['id' => 'lt1', 'label' => '父子 / 母子', 'color' => $lines['parent'] ?? '#cfd3d8', 'kind' => 'parent'],
+            ['id' => 'lt1', 'label' => '父子 / 母子', 'color' => $lines['parent'] ?? '#1f1f1f', 'kind' => 'parent'],
             ['id' => 'lt2', 'label' => '两姓结姻', 'color' => $lines['marriage'] ?? '#e5484d', 'kind' => 'marriage'],
         ];
     }
@@ -134,12 +134,12 @@ function zp_line_types($settings) {
         $out[] = [
             'id'    => preg_replace('/[^\w\-]/', '', $id),
             'label' => trim((string) ($t['label'] ?? '')) ?: '关系线',
-            'color' => zp_clean_color($t['color'] ?? '', '#cfd3d8'),
+            'color' => zp_clean_color($t['color'] ?? '', '#1f1f1f'),
             'kind'  => $kind,
         ];
     }
     if (!$out) {
-        $out = [['id' => 'lt1', 'label' => '父子 / 母子', 'color' => '#cfd3d8', 'kind' => 'parent']];
+        $out = [['id' => 'lt1', 'label' => '父子 / 母子', 'color' => '#1f1f1f', 'kind' => 'parent']];
     }
     // 保证一定有 parent / marriage 两种基础线
     $kinds = array_column($out, 'kind');
@@ -150,7 +150,7 @@ function zp_line_types($settings) {
         return 'lt' . $n;
     };
     if (!in_array('parent', $kinds, true)) {
-        array_unshift($out, ['id' => $freeId(), 'label' => '父子 / 母子', 'color' => '#cfd3d8', 'kind' => 'parent']);
+        array_unshift($out, ['id' => $freeId(), 'label' => '父子 / 母子', 'color' => '#1f1f1f', 'kind' => 'parent']);
     }
     if (!in_array('marriage', $kinds, true)) {
         $out[] = ['id' => $freeId(), 'label' => '两姓结姻', 'color' => '#e5484d', 'kind' => 'marriage'];
@@ -176,13 +176,13 @@ function zp_default_settings() {
         'edge_styles' => [],      // 连线样式：{'parent:m3>m6': {c:'#e5484d', a:'to'}}，编辑器按根线自定义
         'free_edges'  => [],      // 自定义连线：[{id, from, to, label}]，只画线、不写入亲属关系
         'lines' => [
-            'parent'  => '#cfd3d8', // 父子/母子（默认浅灰线，后台可改为纯白）
+            'parent'  => '#1f1f1f', // 父子/母子（默认黑线，后台可改色）
             'marriage'=> '#e5484d', // 两姓结姻（红线）
             'self'    => '#ff7500', // 当前登录者本人高亮
         ],
         // 可自定义的关系线：后台可增删改，前台图例与连线取色都读这里
         'line_types' => [
-            ['id' => 'lt1', 'label' => '父子 / 母子', 'color' => '#cfd3d8', 'kind' => 'parent'],
+            ['id' => 'lt1', 'label' => '父子 / 母子', 'color' => '#1f1f1f', 'kind' => 'parent'],
             ['id' => 'lt2', 'label' => '两姓结姻', 'color' => '#e5484d', 'kind' => 'marriage'],
         ],
         'startup' => [
@@ -195,7 +195,46 @@ function zp_default_settings() {
         ],
         'theme' => 'light',
         'gifts_public' => false,  // 礼尚往来是否对所有人可见（默认仅管理员）
+        'register_enabled' => true, // 是否允许前台注册新账号
+        'trees' => [],            // 多族谱图：[{id,name,slug,enabled}]，每个族谱图单独画、单独显示
+        'menus' => [],            // 自定义前台菜单：[{id,label,url,target}]
+        'nav_hidden' => [],       // 前台顶栏隐藏的内置菜单 key
     ];
+}
+
+/**
+ * 规范化多族谱配置。
+ * slug 用于 URL（index.php?tree=slug），缺省时回退到 id。
+ */
+function zp_trees($settings) {
+    $trees = $settings['trees'] ?? [];
+    if (!is_array($trees)) return [];
+    $out = [];
+    foreach ($trees as $i => $t) {
+        if (!is_array($t)) continue;
+        $name = trim((string) ($t['name'] ?? ''));
+        if ($name === '') continue;
+        $id = preg_replace('/[^\w\-]/', '', (string) ($t['id'] ?? ''));
+        if ($id === '') $id = 'tr' . ($i + 1);
+        $slug = preg_replace('/[^\w\-]/', '', (string) ($t['slug'] ?? ''));
+        if ($slug === '') $slug = $id;
+        $out[] = [
+            'id'      => $id,
+            'name'    => $name,
+            'slug'    => $slug,
+            'enabled' => !empty($t['enabled']),
+        ];
+    }
+    return $out;
+}
+
+/** 按 slug 找族谱；找不到返回 null */
+function zp_tree_by_slug($settings, $slug) {
+    $slug = preg_replace('/[^\w\-]/', '', (string) $slug);
+    foreach (zp_trees($settings) as $t) {
+        if ($t['slug'] === $slug) return $t;
+    }
+    return null;
 }
 
 if (!is_dir(DATA_DIR)) {

@@ -132,31 +132,32 @@ function zp_ensure_seed() {
         @mkdir(UPLOAD_DIR, 0755, true);
     }
 
-    // ---- 账号（默认绑定本人 m14 刘永生）----
-    if (!file_exists(USERS_FILE) || count(zp_load_json(USERS_FILE, [])) === 0) {
-        $users = [
-            [
-                'id' => 'u1',
-                'username' => 'admin',
-                'password' => password_hash('admin123', PASSWORD_DEFAULT),
-                'role' => 'admin',
-                'member_id' => 'm14',
-                'created' => date('Y-m-d H:i:s'),
-            ],
-            [
-                'id' => 'u2',
-                'username' => 'zhang',
-                'password' => password_hash('123456', PASSWORD_DEFAULT),
-                'role' => 'member',
-                'member_id' => 'm14',
-                'created' => date('Y-m-d H:i:s'),
-            ],
-        ];
-        zp_save_json(USERS_FILE, $users);
-    }
+    // ---- 账号 ----
+    // 全新部署不预置账号：前台首次注册的用户自动成为管理员。
 
     // ---- 设置 ----
     if (!file_exists(SETTINGS_FILE) || count(zp_load_json(SETTINGS_FILE, [])) === 0) {
         zp_save_json(SETTINGS_FILE, zp_default_settings());
+        return;
+    }
+
+    // ---- 一次性迁移：父母线由旧的浅灰默认值改为黑色 ----
+    $settings = zp_load_json(SETTINGS_FILE, []);
+    $changed = false;
+    if (strtolower((string) ($settings['lines']['parent'] ?? '')) === '#cfd3d8') {
+        $settings['lines']['parent'] = '#1f1f1f';
+        $changed = true;
+    }
+    if (is_array($settings['line_types'] ?? null)) {
+        foreach ($settings['line_types'] as &$t) {
+            if (($t['kind'] ?? '') === 'parent' && strtolower((string) ($t['color'] ?? '')) === '#cfd3d8') {
+                $t['color'] = '#1f1f1f';
+                $changed = true;
+            }
+        }
+        unset($t);
+    }
+    if ($changed) {
+        zp_save_json(SETTINGS_FILE, $settings);
     }
 }

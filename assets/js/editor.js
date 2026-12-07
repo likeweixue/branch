@@ -98,6 +98,8 @@
   }
   function get(id) { return byId[id]; }
   function setLayoutState() {
+    var auto = document.getElementById('edAuto');
+    if (auto) auto.checked = posMode === 'auto';
     var el = document.getElementById('edLayoutState');
     if (!el) return;
     el.textContent = posMode === 'custom' ? '自定义布局' : '自动排列';
@@ -1275,10 +1277,12 @@
     var first = modalBody.querySelector('input, textarea, select');
     if (first) setTimeout(function () { first.focus(); }, 40);
   }
-  function closeModal() {
+  function closeModal(cancelled) {
+    var f = cancelled && modalState && modalState.onCancel;
     mask.hidden = true;
     modalState = null;
     document.body.style.overflow = '';
+    if (f) f();
   }
   function submitModal() {
     if (!modalState) return;
@@ -1287,9 +1291,9 @@
   }
 
   modalOk.addEventListener('click', submitModal);
-  modalCancel.addEventListener('click', closeModal);
-  modalX.addEventListener('click', closeModal);
-  mask.addEventListener('click', function (e) { if (e.target === mask) closeModal(); });
+  modalCancel.addEventListener('click', function () { closeModal(true); });
+  modalX.addEventListener('click', function () { closeModal(true); });
+  mask.addEventListener('click', function (e) { if (e.target === mask) closeModal(true); });
   modalBody.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') {
       e.preventDefault(); submitModal();
@@ -1338,11 +1342,12 @@
    * 添加成员（面板式，不再是浏览器 prompt）
    * ------------------------------------------------------------------ */
   function nextId() {
-    var max = 0;
+    var max = STATE.nextSeq || 0;
     members.forEach(function (m) {
       var mm = /^m(\d+)$/.exec(m.id || '');
       if (mm) max = Math.max(max, parseInt(mm[1], 10));
     });
+    STATE.nextSeq = max + 1;
     return 'm' + (max + 1);
   }
 
@@ -1370,6 +1375,7 @@
         var id = nextId();
         var m = {
           id: id, name: name,
+          tree_id: STATE.tree || '',
           zi_bei: (document.getElementById('nf_zb').value || '').trim(),
           gender: genderEl ? genderEl.value : 'male',
           birth: (document.getElementById('nf_birth').value || '').trim(),
@@ -1586,7 +1592,7 @@
 
   document.addEventListener('keydown', function (e) {
     if (mask.hidden === false) {
-      if (e.key === 'Escape') { closeModal(); e.preventDefault(); }
+      if (e.key === 'Escape') { closeModal(true); e.preventDefault(); }
       return;
     }
       var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
@@ -1615,49 +1621,82 @@
    * ------------------------------------------------------------------ */
   document.getElementById('edAddNode').addEventListener('click', addMemberModal);
 
-  document.getElementById('edAuto').addEventListener('click', function () {
-    if (posMode === 'custom') {
-      openModal({
-        title: '回到自动排列',
-        okText: '重新排列',
-        body: '<p class="ed-confirm">会覆盖你手工摆的位置，改回按辈分自动排。<span class="ed-warn">保存布局后才写入。</span></p>',
-        onOk: function () {
-          posMode = 'auto'; setLayoutState();
-          autoLayout(); renderNodes(); renderLines(); fit();
-          toast('已按「' + (orient === 'vertical' ? '竖排' : '横排') + '」重新排列');
-          return true;
+  /* 自动排列开关：开 = 按辈分重排；关 = 自由摆放 */
+  var edAuto = document.getElementById('edAuto');
+  if (edAuto) {
+    edAuto.checked = posMode === 'auto';
+    edAuto.addEventListener('change', function () {
+      if (edAuto.checked) {
+        if (posMode === 'custom') {
+          openModal({
+            title: '回到自动排列',
+            okText: '重新排列',
+            body: '<p class="ed-confirm">会覆盖你手工摆的位置，改回按辈分自动排。<span class="ed-warn">保存后才写入。</span></p>',
+            onOk: function () {
+              posMode = 'auto'; setLayoutState();
+              autoLayout(); renderNodes(); renderLines(); fit();
+              toast('已按「' + (orient === 'vertical' ? '竖排' : '横排') + '」重新排列');
+              return true;
+            },
+            onCancel: function () { edAuto.checked = false; }
+          });
+          return;
         }
-      });
-      return;
-    }
-    posMode = 'auto'; setLayoutState();
-    autoLayout(); renderNodes(); renderLines(); fit();
-    toast('已按「' + (orient === 'vertical' ? '竖排' : '横排') + '」重新排列');
-  });
+        posMode = 'auto'; setLayoutState();
+        autoLayout(); renderNodes(); renderLines(); fit();
+        toast('自动排列已开启：按辈分重排');
+      } else {
+        posMode = 'custom'; setLayoutState();
+        toast('已关闭自动排列：可以自由拖放位置');
+      }
+    });
+  }
 
-  document.getElementById('edFit').addEventListener('click', fit);
+  /* 适应屏幕：按下胶囊立即适配，随后自动回弹 */
+  var edFit = document.getElementById('edFit');
+  if (edFit) edFit.addEventListener('change', function () {
+    fit();
+    setTimeout(function () { edFit.checked = false; }, 260);
+  });
   document.getElementById('edLogout').addEventListener('click', function () {
     fetch('api.php?action=logout', { method: 'POST' }).then(function () { location.href = 'index.php'; });
   });
 
-  /* 排列方向切换 */
+  /* 排列方向切换：同样默认收起，点当前项展开，选完再收起 */
+  var orientsBox = document.getElementById('edOrient');
   document.querySelectorAll('#edOrient button').forEach(function (b) {
     b.addEventListener('click', function () {
       var o = b.dataset.orient;
-      if (o === orient && posMode === 'auto') return;
+      // 收起状态点当前项 → 展开
+      if (orientsBox && orientsBox.classList.contains('is-collapsed') && b.classList.contains('on')) {
+        orientsBox.classList.remove('is-collapsed');
+        return;
+      }
+      // 已经是当前方向 → 只收起，不重排（避免点了没变却让图谱跳动）
+      if (o === orient) {
+        if (orientsBox) orientsBox.classList.add('is-collapsed');
+        return;
+      }
       orient = o;
       posMode = 'auto';
       syncNodeSize();
       setLayoutState();
       document.querySelectorAll('#edOrient button').forEach(function (x) { x.classList.toggle('on', x.dataset.orient === orient); });
+      if (orientsBox) orientsBox.classList.add('is-collapsed');
       autoLayout(); renderNodes(); renderLines(); fit();
       toast(orient === 'vertical' ? '已切成竖排：长辈在上' : '已切成横排：长辈在左');
     });
   });
 
-  /* 模式切换 */
+  /* 模式切换：默认收起，只显示当前模式；点当前模式展开，选完再收起 */
+  var modesBox = document.getElementById('edModes');
   document.querySelectorAll('.ed-mode').forEach(function (b) {
     b.addEventListener('click', function () {
+      if (modesBox && modesBox.classList.contains('is-collapsed') && b.classList.contains('on')) {
+        modesBox.classList.remove('is-collapsed');
+        return;
+      }
+      if (modesBox) modesBox.classList.add('is-collapsed');
       document.querySelectorAll('.ed-mode').forEach(function (x) { x.classList.remove('on'); });
       b.classList.add('on');
       mode = b.dataset.mode;
@@ -1683,6 +1722,7 @@
     fetch('api.php?action=save_tree', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        tree: STATE.tree || '',
         members: payload,
         styles: styles,
         arrows: {},
@@ -1695,6 +1735,20 @@
       else toast(r.msg || '保存失败');
     }).catch(function () { toast('网络错误'); });
   });
+
+  /* 切换族谱图：点按钮弹出面板，选一张谱就跳到对应画布 */
+  var treeSwitch = document.getElementById('edTreeSwitch');
+  var treePop = document.getElementById('edTreePop');
+  if (treeSwitch && treePop) {
+    treeSwitch.addEventListener('click', function (e) {
+      e.stopPropagation();
+      treePop.hidden = !treePop.hidden;
+    });
+    document.addEventListener('click', function (e) {
+      if (!treePop.hidden && !treePop.contains(e.target) && e.target !== treeSwitch) treePop.hidden = true;
+    });
+    treePop.addEventListener('click', function (e) { e.stopPropagation(); });
+  }
 
   /* ------------------------------------------------------------------
    * 初始化

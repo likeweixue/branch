@@ -4,6 +4,7 @@
  * 所有页面用同一套菜单，避免多处复制导致不一致。
  */
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/storage.php';
 
 function zp_h($s) {
     return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
@@ -55,13 +56,25 @@ function zp_render_header($cur, $settings, $active = 'tree', $opt = []) {
     $hideAdminLink = !empty($opt['hide_admin_link']);
     $isAdmin  = $cur && ($cur['role'] ?? '') === 'admin';
     $zb       = $settings['zi_bei'] ?? [];
+    $hidden   = (array) ($settings['nav_hidden'] ?? []);
+    $trees    = zp_trees($settings);
+    $menus    = is_array($settings['menus'] ?? null) ? $settings['menus'] : [];
+    $curTree  = preg_replace('/[^\w\-]/', '', (string) ($_GET['tree'] ?? ''));
     ?>
 <header class="zp-top">
   <a class="zp-brand" href="index.php" style="text-decoration:none;color:inherit"><b>宗谱</b><span><?= zp_h($sub) ?></span></a>
   <nav class="zp-nav">
     <?php foreach (zp_nav_items() as $k => $label): ?>
+      <?php if (in_array($k, $hidden, true)) continue; ?>
       <?php if ($k === 'gifts' && !$isAdmin && empty($settings['gifts_public'])) continue; ?>
       <a href="<?= $k === 'tree' ? 'index.php' : zp_h($k . '.php') ?>"<?= $k === $active ? ' class="on"' : '' ?>><?= zp_h($label) ?></a>
+    <?php endforeach; ?>
+    <?php foreach ($trees as $t): if (empty($t['enabled'])) continue; ?>
+      <a href="index.php?tree=<?= zp_h($t['slug']) ?>"<?= $curTree === $t['slug'] ? ' class="on"' : '' ?>><?= zp_h($t['name']) ?></a>
+    <?php endforeach; ?>
+    <?php foreach ($menus as $mn): if (empty($mn['label']) || empty($mn['url'])) continue; ?>
+      <?php $blank = ($mn['target'] ?? '') === '_blank'; ?>
+      <a href="<?= zp_h($mn['url']) ?>"<?= $blank ? ' target="_blank" rel="noopener"' : '' ?>><?= zp_h($mn['label']) ?></a>
     <?php endforeach; ?>
   </nav>
   <div class="spacer"></div>
@@ -73,10 +86,13 @@ function zp_render_header($cur, $settings, $active = 'tree', $opt = []) {
       <a class="zp-btn accent" href="admin.php">后台</a>
     <?php endif; ?>
   <?php else: ?>
+    <?php $hasUsers = count(zp_load_json(USERS_FILE, [])) > 0; ?>
+    <?php $canReg = !$hasUsers || !array_key_exists('register_enabled', $settings) || !empty($settings['register_enabled']); ?>
+    <?php $authLabel = $hasUsers ? '登录' : '注册'; ?>
     <?php if ($login === 'button'): ?>
-      <button class="zp-btn accent" data-login-open>登录 / 注册</button>
+      <button class="zp-btn accent auth-pill" data-login-open><?= $authLabel ?></button>
     <?php else: ?>
-      <a class="zp-btn accent" href="index.php">登录 / 注册</a>
+      <a class="zp-btn accent auth-pill" href="index.php"><?= $authLabel ?></a>
     <?php endif; ?>
   <?php endif; ?>
 </header>

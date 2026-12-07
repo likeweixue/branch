@@ -12,6 +12,20 @@ zp_ensure_seed();
 
 $members = zp_load_json(MEMBERS_FILE, []);
 $settings = zp_load_json(SETTINGS_FILE, zp_default_settings());
+$has_users = count(zp_load_json(USERS_FILE, [])) > 0;
+$can_reg = !$has_users || !array_key_exists('register_enabled', $settings) || !empty($settings['register_enabled']);
+
+// 多族谱图：?tree=slug 只显示该谱成员；无参数显示主谱
+$treeSlug = preg_replace('/[^\w\-]/', '', (string) ($_GET['tree'] ?? ''));
+$curTree = $treeSlug === '' ? null : zp_tree_by_slug($settings, $treeSlug);
+if ($treeSlug !== '' && !$curTree) {
+    header('Location: index.php');
+    exit;
+}
+$treeId = $curTree ? $curTree['slug'] : '';
+$members = array_values(array_filter($members, function ($m) use ($treeId) {
+    return (string) ($m['tree_id'] ?? '') === $treeId;
+}));
 $me = null;
 $cur = zp_current_user();
 if ($cur) { $me = $cur['member_id'] ?? null; }
@@ -169,15 +183,19 @@ $zp_data = [
 <!-- ============ 登录浮层 ============ -->
 <div class="zp-modal-mask" id="zpLogin">
   <div class="zp-modal">
-    <div class="m-head"><h3>登录 / 注册</h3><span class="x" id="zpLoginClose">✕</span></div>
+    <div class="m-head"><h3 id="zpLoginTitle"><?= $has_users ? ($can_reg ? '登录 / 注册' : '登录') : '创建管理员' ?></h3><span class="x" id="zpLoginClose">✕</span></div>
     <div class="m-body">
-      <div class="zp-field"><label>你的名字</label><input id="zpUser" type="text" placeholder="例如 admin"></div>
-      <div class="zp-field"><label>密码（注册至少 6 位）</label><input id="zpPass" type="password" placeholder="••••••"></div>
+      <div class="zp-field"><input id="zpUser" type="text" placeholder="你的名字"></div>
+      <div class="zp-field"><input id="zpPass" type="password" placeholder="密码（至少 6 位）"></div>
+      <?php if (!$has_users): ?>
+        <div class="m-first">这是本站第一个账号，注册后自动成为管理员。</div>
+      <?php endif; ?>
       <div class="m-actions">
-        <button class="zp-btn accent" id="zpLoginBtn">登录</button>
-        <button class="zp-btn" id="zpRegBtn">注册新账号</button>
+        <?php if ($has_users): ?><button class="zp-btn accent" id="zpLoginBtn">登录</button><?php endif; ?>
+        <?php if ($can_reg): ?>
+          <button class="zp-btn<?= $has_users ? '' : ' accent' ?>" id="zpRegBtn"><?= $has_users ? '注册' : '注册并进入' ?></button>
+        <?php endif; ?>
       </div>
-      <div class="m-note">默认管理员 admin / admin123（请登录后尽快修改）</div>
     </div>
   </div>
 </div>
