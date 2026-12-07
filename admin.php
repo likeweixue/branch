@@ -109,6 +109,10 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   .ad-row label{font-size:12px;font-weight:600;color:var(--ink-soft);min-width:84px;}
   .ad-row input[type=text],.ad-row select,.ad-row textarea{flex:1;font:inherit;font-size:13px;padding:8px 11px;border:1px solid var(--hair);border-radius:8px;background:#fff;color:var(--ink);outline:none;min-width:160px;}
   .ad-row textarea{font-family:var(--mono);min-height:54px;}
+  .ad-search{font:inherit;font-size:13px;padding:8px 11px;border:1px solid var(--hair);border-radius:0;background:#fff;color:var(--ink);outline:none;min-width:200px;max-width:280px;flex:0 1 260px;}
+  .ad-search:focus{border-color:var(--accent);}
+  #geFilter{border-radius:0;}
+  .ad-empty td{color:var(--muted);font-size:12.5px;padding:18px 10px;}
   .ad-color{display:flex;align-items:center;gap:10px;}
   .ad-color input[type=color]{width:46px;height:32px;border:0;border-radius:6px;background:none;padding:0;}
   .ad-muted{color:var(--muted);font-size:12px;font-family:var(--mono);letter-spacing:.04em;}
@@ -209,6 +213,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   <section class="ad-panel on" id="tab-members">
     <h2>成员管理</h2>
     <div class="ad-row"><button class="zp-btn accent" id="adAddMember">+ 添加成员</button>
+      <input type="search" id="mSearch" class="ad-search" placeholder="搜索成员姓名 / 字辈 / 亲属…">
       <span class="ad-muted">提示：父/母填其一即可；配偶可多选（红线）。删除成员会一并清理其亲属指向。</span></div>
     <div class="ad-form" id="adMemberForm" style="display:none">
       <input type="hidden" id="m_id">
@@ -409,6 +414,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   <section class="ad-panel" id="tab-users">
     <h2>用户管理</h2>
     <div class="ad-row"><button class="zp-btn accent" id="adAddUser">+ 添加用户</button>
+      <input type="search" id="uSearch" class="ad-search" placeholder="搜索用户名 / 绑定成员…">
       <span class="ad-muted">管理员可创建用户并绑定对应家族成员；普通用户仅可登录浏览。</span></div>
     <div class="ad-form" id="adUserForm" style="display:none">
       <input type="hidden" id="u_id">
@@ -467,6 +473,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
       <div class="ad-row">
         <select id="geFilter" style="max-width:280px"></select>
         <span class="ad-muted" id="geCount"></span>
+        <input type="search" id="geSearch" class="ad-search" placeholder="搜索姓名 / 礼品 / 地址 / 备注…">
       </div>
       <table class="ad-t">
         <thead><tr><th>姓名</th><th>礼品 / 礼金</th><th>地址</th><th>日期</th><th>备注</th><th>操作</th></tr></thead>

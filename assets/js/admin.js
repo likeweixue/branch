@@ -85,8 +85,19 @@
   /* ---------- 成员列表 ---------- */
   function renderMembers() {
     var tb = document.getElementById('mList');
+    var q = ((document.getElementById('mSearch') || {}).value || '').trim();
+    var list = STATE.members.filter(function (m) {
+      if (!q) return true;
+      var hay = [
+        m.name, m.zi_bei, m.birth, m.death, m.note, m.bio,
+        m.father_id ? nameOf(m.father_id) : '',
+        m.mother_id ? nameOf(m.mother_id) : '',
+        (m.spouse_ids || []).map(nameOf).join(' ')
+      ].join(' ').toLowerCase();
+      return hay.indexOf(q.toLowerCase()) !== -1;
+    });
     tb.innerHTML = '';
-    STATE.members.forEach(function (m) {
+    list.forEach(function (m) {
       var tr = document.createElement('tr');
       var spouse = (m.spouse_ids || []).map(nameOf).join('、') || '—';
       var parents = [m.father_id ? nameOf(m.father_id) : null, m.mother_id ? nameOf(m.mother_id) : null].filter(Boolean).join(' / ') || '—';
@@ -101,6 +112,7 @@
         '<td><span class="ad-act" data-edit="' + m.id + '">编辑</span><span class="ad-act del" data-del="' + m.id + '">删除</span></td>';
       tb.appendChild(tr);
     });
+    if (!list.length) tb.innerHTML = '<tr class="ad-empty"><td colspan="8">没有匹配的成员</td></tr>';
     tb.querySelectorAll('[data-edit]').forEach(function (e) {
       e.addEventListener('click', function () { openMemberForm(e.dataset.edit); });
     });
@@ -257,8 +269,14 @@
   /* ---------- 用户管理 ---------- */
   function renderUsers() {
     var tb = document.getElementById('uList');
+    var q = ((document.getElementById('uSearch') || {}).value || '').trim().toLowerCase();
+    var list = users.filter(function (u) {
+      if (!q) return true;
+      var hay = [u.username, u.role === 'admin' ? '管理员' : '普通成员', u.member_id ? nameOf(u.member_id) : '', u.created].join(' ').toLowerCase();
+      return hay.indexOf(q) !== -1;
+    });
     tb.innerHTML = '';
-    users.forEach(function (u) {
+    list.forEach(function (u) {
       var tr = document.createElement('tr');
       tr.innerHTML =
         '<td>' + esc(u.username) + '</td>' +
@@ -268,6 +286,7 @@
         '<td><span class="ad-act" data-uedit="' + u.id + '">编辑</span><span class="ad-act del" data-udel="' + u.id + '">删除</span></td>';
       tb.appendChild(tr);
     });
+    if (!list.length) tb.innerHTML = '<tr class="ad-empty"><td colspan="5">没有匹配的用户</td></tr>';
     tb.querySelectorAll('[data-uedit]').forEach(function (e) { e.addEventListener('click', function () { openUserForm(e.dataset.uedit); }); });
     tb.querySelectorAll('[data-udel]').forEach(function (e) { e.addEventListener('click', function () {
       if (confirm('确定删除该用户？')) api('delete_user', { id: e.dataset.udel }, function (r) { if (r.ok) { toast('已删除'); loadAll(); } else toast(r.msg || '删除失败'); });
@@ -873,7 +892,17 @@
     var tb = document.getElementById('giftEntries');
     if (!tb) return;
     var filter = (document.getElementById('geFilter') || {}).value || '';
-    var list = GIFTS.entries.filter(function (e) { return !filter || e.book_id === filter; })
+    var q = ((document.getElementById('geSearch') || {}).value || '').trim().toLowerCase();
+    var bookName = function (id) {
+      var b = (GIFTS.books || []).filter(function (x) { return x.id === id; })[0];
+      return b ? b.name : '';
+    };
+    var list = GIFTS.entries.filter(function (e) {
+      if (filter && e.book_id !== filter) return false;
+      if (!q) return true;
+      var hay = [e.name, e.gift, e.address, e.date, e.note, bookName(e.book_id)].join(' ').toLowerCase();
+      return hay.indexOf(q) !== -1;
+    })
       .sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
     tb.innerHTML = list.map(function (e) {
       return '<tr><td>' + esc(e.name) + '</td><td>' + esc(e.gift || '—') + '</td><td>' + esc(e.address || '—') +
@@ -972,6 +1001,12 @@
   });
   var geFilter = document.getElementById('geFilter');
   if (geFilter) geFilter.addEventListener('change', renderGiftEntries);
+  var geSearch = document.getElementById('geSearch');
+  if (geSearch) geSearch.addEventListener('input', renderGiftEntries);
+  var mSearch = document.getElementById('mSearch');
+  if (mSearch) mSearch.addEventListener('input', renderMembers);
+  var uSearch = document.getElementById('uSearch');
+  if (uSearch) uSearch.addEventListener('input', renderUsers);
 
   /* ---------- 续谱审核 ---------- */
   document.querySelectorAll('[data-approve]').forEach(function (b) {

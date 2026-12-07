@@ -253,8 +253,10 @@
       el.dataset.id = m.id;
       el.style.left = p.x + 'px';
       el.style.top = p.y + 'px';
+      var nmLen = Array.from(m.name || '').length;
+      var vfs = orient === 'vertical' ? Math.max(8, Math.min(14, 84 / (nmLen * 1.15))).toFixed(1) : '';
       el.innerHTML =
-        '<div class="ed-name">' + esc(m.name) + '</div>' +
+        '<div class="ed-name"' + (vfs ? ' style="font-size:' + vfs + 'px"' : '') + '>' + esc(m.name) + '</div>' +
         '<div class="ed-sub">' +
           (m.zi_bei ? '<span class="ed-zb">' + esc(m.zi_bei) + '</span>' : '') +
           (m.birth ? '<span class="ed-birth">' + esc(m.birth) + '</span>' : '') +

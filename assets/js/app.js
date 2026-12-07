@@ -390,6 +390,7 @@
   function nodeEl(m) {
     var g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     g.setAttribute('class', 'zp-node' + (m.id === me ? ' me' : ''));
+    g.setAttribute('data-id', m.id);
     g.setAttribute('transform', 'translate(' + pos[m.id].x + ',' + pos[m.id].y + ')');
     var card = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
     card.setAttribute('class', 'nd-card');
@@ -438,12 +439,17 @@
       vName.setAttribute('x', 0);
       vName.setAttribute('text-anchor', 'middle');
       var chars = Array.from(m.name || '(无名)');
-      var step = 15, cy = 18;
-      var y0 = cy - (chars.length - 1) * step / 2;
+      /* 竖排可用区：头像下沿到字辈上方。名字越长字号和字距越小，避免压住字辈或被裁切 */
+      var topY = -27, bottomY = 42, avail = bottomY - topY;
+      var step = chars.length > 1 ? Math.min(15, avail / (chars.length - 1)) : 15;
+      var fs = Math.max(8, Math.min(13, step * 0.86));
+      var span = (chars.length - 1) * step;
+      var y0 = topY + (avail - span) / 2;
+      vName.setAttribute('font-size', fs.toFixed(1));
       chars.forEach(function (ch, i) {
         var tspan = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
         tspan.setAttribute('x', 0);
-        tspan.setAttribute('y', y0 + i * step);
+        tspan.setAttribute('y', (y0 + i * step).toFixed(1));
         tspan.textContent = ch;
         vName.appendChild(tspan);
       });
@@ -451,7 +457,8 @@
 
       var vSub = document.createElementNS('http://www.w3.org/2000/svg', 'text');
       vSub.setAttribute('class', 'nd-zb nd-zb-v');
-      vSub.setAttribute('x', 0); vSub.setAttribute('y', 58);
+      var subY = Math.min(58, Math.max(44, y0 + span + 15));
+      vSub.setAttribute('x', 0); vSub.setAttribute('y', subY.toFixed(1));
       vSub.setAttribute('text-anchor', 'middle');
       vSub.textContent = m.zi_bei ? ('〔' + m.zi_bei + '〕') : (m.gender === 'female' ? '女' : '男');
       g.appendChild(vSub);
@@ -509,6 +516,15 @@
     g.addEventListener('mouseenter', function (e) { showTip(m, e); });
     g.addEventListener('mousemove', function (e) { moveTip(e); });
     g.addEventListener('mouseleave', hideTip);
+    /* 触摸端：轻点节点显示信息卡 */
+    var tapX = 0, tapY = 0, tipTimer = null;
+    g.addEventListener('pointerdown', function (e) { tapX = e.clientX; tapY = e.clientY; });
+    g.addEventListener('pointerup', function (e) {
+      if (e.pointerType !== 'touch') return;
+      if (Math.hypot(e.clientX - tapX, e.clientY - tapY) > 8) return;
+      showTip(m, e);
+      clearTimeout(tipTimer); tipTimer = setTimeout(hideTip, 2800);
+    });
     return g;
   }
 
@@ -737,16 +753,55 @@
   }
   function setupPanZoom() {
     var dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+    var pts = {};                 // pointerId -> {x,y}，支持双指缩放
+    var pinch = null;             // {dist, mx, my, k}
+
+    function two() {
+      var ids = Object.keys(pts);
+      if (ids.length < 2) return null;
+      var a = pts[ids[0]], b = pts[ids[1]];
+      return {
+        dist: Math.hypot(b.x - a.x, b.y - a.y),
+        mx: (a.x + b.x) / 2,
+        my: (a.y + b.y) / 2
+      };
+    }
+
     stage.addEventListener('pointerdown', function (e) {
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (Object.keys(pts).length === 2) {
+        var p = two(); if (p) { pinch = p; pinch.k = view.k; pinch.vx = view.x; pinch.vy = view.y; }
+        dragging = false; stage.classList.remove('grabbing');
+        return;
+      }
       if (e.target.closest('.zp-node')) return;
       dragging = true; sx = e.clientX; sy = e.clientY; ox = view.x; oy = view.y;
-      stage.classList.add('grabbing'); stage.setPointerCapture(e.pointerId);
+      stage.classList.add('grabbing');
+      try { stage.setPointerCapture(e.pointerId); } catch (_) {}
     });
+
     stage.addEventListener('pointermove', function (e) {
+      if (pts[e.pointerId]) { pts[e.pointerId].x = e.clientX; pts[e.pointerId].y = e.clientY; }
+      if (pinch && Object.keys(pts).length >= 2) {
+        var p = two(); if (!p) return;
+        var nk = Math.max(0.15, Math.min(3, pinch.k * (p.dist / Math.max(1, pinch.dist))));
+        // 以双指中点为锚点缩放，中点的位移同时带动画布平移
+        view.x = p.mx - (pinch.mx - pinch.vx) * (nk / pinch.k);
+        view.y = p.my - (pinch.my - pinch.vy) * (nk / pinch.k);
+        view.k = nk; applyView();
+        return;
+      }
       if (!dragging) return;
       view.x = ox + (e.clientX - sx); view.y = oy + (e.clientY - sy); applyView();
     });
-    stage.addEventListener('pointerup', function () { dragging = false; stage.classList.remove('grabbing'); });
+
+    function end(e) {
+      delete pts[e.pointerId];
+      if (Object.keys(pts).length < 2) pinch = null;
+      if (!Object.keys(pts).length) { dragging = false; stage.classList.remove('grabbing'); }
+    }
+    stage.addEventListener('pointerup', end);
+    stage.addEventListener('pointercancel', end);
     stage.addEventListener('wheel', function (e) {
       e.preventDefault();
       var rect = svg.getBoundingClientRect();
@@ -776,6 +831,94 @@
       syncNodeSize();
       this.title = layoutMode === 'horizontal' ? '切到竖排' : '切到横排';
       render();
+    });
+  }
+
+  /* ---------------- 搜索族人 ---------------- */
+  function flyTo(id) {
+    var p = pos[id];
+    if (!p) return;
+    var sw = stage.clientWidth, sh = stage.clientHeight;
+    var tk = Math.max(1.05, Math.min(1.6, view.k * 1.4));
+    var from = { x: view.x, y: view.y, k: view.k };
+    var to = { x: sw / 2 - p.x * tk, y: sh / 2 - p.y * tk, k: tk };
+    var t0 = 0, dur = 760;
+    function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+    function step(ts) {
+      if (!t0) t0 = ts;
+      var t = Math.min(1, (ts - t0) / dur), e = ease(t);
+      view.x = from.x + (to.x - from.x) * e;
+      view.y = from.y + (to.y - from.y) * e;
+      view.k = from.k + (to.k - from.k) * e;
+      applyView();
+      if (t < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+    /* 高亮目标节点 */
+    document.querySelectorAll('.zp-node.found').forEach(function (n) { n.classList.remove('found'); });
+    var node = document.querySelector('.zp-node[data-id="' + id + '"]');
+    if (node) {
+      node.classList.add('found');
+      setTimeout(function () { node.classList.remove('found'); }, 3200);
+    }
+  }
+
+  function setupSearch() {
+    var mask = document.getElementById('zpSearchMask');
+    var input = document.getElementById('zpSearchInput');
+    var list = document.getElementById('zpSearchList');
+    var openBtn = document.getElementById('zpSearch');
+    if (!mask || !input || !list || !openBtn) return;
+
+    function open() {
+      mask.classList.add('on');
+      input.value = '';
+      renderList('');
+      setTimeout(function () { input.focus(); }, 40);
+    }
+    function close() { mask.classList.remove('on'); }
+
+    function renderList(q) {
+      q = (q || '').trim();
+      var hits = members.filter(function (m) {
+        return !q || (m.name || '').indexOf(q) !== -1;
+      }).sort(function (a, b) {
+        var an = a.name || '', bn = b.name || '';
+        var ap = q && an.indexOf(q) === 0 ? 0 : 1, bp = q && bn.indexOf(q) === 0 ? 0 : 1;
+        if (ap !== bp) return ap - bp;
+        return an.length - bn.length || an.localeCompare(bn);
+      }).slice(0, 8);
+      if (!hits.length) {
+        list.innerHTML = '<div class="zp-sr-none">没有找到「' + esc(q) + '」</div>';
+        return;
+      }
+      list.innerHTML = hits.map(function (m) {
+        var sub = [];
+        if (m.zi_bei) sub.push('字辈 · ' + m.zi_bei);
+        if (m.birth) sub.push(m.birth.slice(0, 4) + ' 年生');
+        if (m.death) sub.push('故 ' + m.death.slice(0, 4));
+        if (!sub.length) sub.push(m.gender === 'female' ? '女' : '男');
+        return '<button type="button" class="zp-sr" data-id="' + m.id + '">' +
+          '<b>' + esc(m.name) + '</b><span>' + esc(sub.join(' · ')) + '</span></button>';
+      }).join('');
+      list.querySelectorAll('.zp-sr').forEach(function (b) {
+        b.addEventListener('click', function () { close(); flyTo(b.dataset.id); });
+      });
+    }
+
+    openBtn.addEventListener('click', open);
+    document.getElementById('zpSearchClose').addEventListener('click', close);
+    mask.addEventListener('click', function (e) { if (e.target === mask) close(); });
+    input.addEventListener('input', function () { renderList(input.value); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { close(); }
+      else if (e.key === 'Enter') {
+        var first = list.querySelector('.zp-sr');
+        if (first) { close(); flyTo(first.dataset.id); }
+      }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && mask.classList.contains('on')) close();
     });
   }
 
@@ -841,6 +984,7 @@
     render();
     setupPanZoom();
     setupControls();
+    setupSearch();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

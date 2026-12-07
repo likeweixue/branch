@@ -141,11 +141,24 @@ $zp_data = [
 <div class="zp-empty" id="zpEmpty" style="display:none">尚无家族成员 · 请管理员在后台添加</div>
 
 <div class="zp-ctrl">
+  <button id="zpSearch" title="搜索族人"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"></circle><path d="M10.6 10.6 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg></button>
   <button id="zpZoomIn" title="放大">＋</button>
   <button id="zpZoomOut" title="缩小">－</button>
   <button id="zpFit" title="整棵树塞进一屏">⤢</button>
   <button id="zpReset" title="重置缩放">⟳</button>
   <button id="zpToggle" title="横排 / 竖排">⇄</button>
+</div>
+
+<!-- 族人搜索 -->
+<div class="zp-search-mask" id="zpSearchMask">
+  <div class="zp-search" role="dialog" aria-label="搜索族人">
+    <div class="zp-search-bar">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"></circle><path d="M10.6 10.6 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>
+      <input id="zpSearchInput" type="search" placeholder="搜索姓名，如 刘永生" autocomplete="off" spellcheck="false">
+      <span class="zp-search-esc" id="zpSearchClose">ESC</span>
+    </div>
+    <div class="zp-search-list" id="zpSearchList"></div>
+  </div>
 </div>
 
 <div class="zp-legend" id="zpLegend"></div>
