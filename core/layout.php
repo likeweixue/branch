@@ -30,8 +30,23 @@ function zp_nav_order($settings) {
     foreach ($saved as $k) {
         if (isset($items[$k]) && !in_array($k, $out, true)) $out[] = $k;
     }
-    foreach (array_keys($items) as $k) {
-        if (!in_array($k, $out, true)) $out[] = $k;
+    // 新增菜单按默认位置就近插入（例如「字辈」插到「族谱」后面），不一律排到最后
+    $defaults = array_keys($items);
+    foreach ($defaults as $idx => $k) {
+        if (in_array($k, $out, true)) continue;
+        $pos = count($out);
+        $placed = false;
+        for ($j = $idx - 1; $j >= 0; $j--) {
+            $p = array_search($defaults[$j], $out, true);
+            if ($p !== false) { $pos = $p + 1; $placed = true; break; }
+        }
+        if (!$placed) {
+            for ($j = $idx + 1; $j < count($defaults); $j++) {
+                $p = array_search($defaults[$j], $out, true);
+                if ($p !== false) { $pos = $p; break; }
+            }
+        }
+        array_splice($out, $pos, 0, [$k]);
     }
     return $out;
 }
@@ -68,11 +83,17 @@ function zp_render_header($cur, $settings, $active = 'tree', $opt = []) {
     <?php foreach (zp_nav_order($settings) as $k): $label = $navLabels[$k]; ?>
       <?php if (in_array($k, $hidden, true)) continue; ?>
       <?php if ($k === 'gifts' && !$isAdmin && empty($settings['gifts_public'])) continue; ?>
-      <a href="<?= $k === 'tree' ? 'index.php' : zp_h($k . '.php') ?>"<?= $k === $active ? ' class="on"' : '' ?>><?= zp_h($label) ?></a>
+      <?php
+        // 「族谱」总入口只在没有具体族谱可高亮时点亮，避免和主谱链接同时高亮
+        $navOn = ($k === 'tree')
+          ? ($active === 'tree' && $curTree === '' && !zp_main_tree($settings))
+          : ($k === $active);
+      ?>
+      <a href="<?= $k === 'tree' ? 'index.php' : zp_h($k . '.php') ?>"<?= $navOn ? ' class="on"' : '' ?>><?= zp_h($label) ?></a>
     <?php endforeach; ?>
     <?php foreach ($trees as $t): if (empty($t['enabled'])) continue; ?>
       <?php $treeHref = $t['slug'] === '' ? 'index.php' : 'index.php?tree=' . zp_h($t['slug']); ?>
-      <a href="<?= $treeHref ?>"<?= $curTree === $t['slug'] && ($t['slug'] !== '' || zp_main_tree($settings)) ? ' class="on"' : '' ?>><?= zp_h($t['name']) ?></a>
+      <a href="<?= $treeHref ?>"<?= $active === 'tree' && $curTree === $t['slug'] && ($t['slug'] !== '' || zp_main_tree($settings)) ? ' class="on"' : '' ?>><?= zp_h($t['name']) ?></a>
     <?php endforeach; ?>
     <?php foreach ($menus as $mn): if (empty($mn['label']) || empty($mn['url'])) continue; ?>
       <?php $blank = ($mn['target'] ?? '') === '_blank'; ?>

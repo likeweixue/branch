@@ -240,19 +240,185 @@
   });
 
   /* ---------- 字辈 / 排列 ---------- */
+  function zbChars(text) {
+    return Array.from(String(text).replace(/[\s,，、;；/|]+/g, '')).filter(function (c) { return c.trim() !== ''; });
+  }
+  function zbCardAdd(card) {
+    var box = document.getElementById('zbSets');
+    if (!box || !card) return;
+    var id = 'zb' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    card.dataset.id = id;
+    var r = card.querySelector('input[name="zb_default"]');
+    if (r) r.value = id;
+    card.classList.add('open');
+    var tip = card.querySelector('.zb-set-sum i');
+    if (tip) tip.textContent = '收起';
+    box.appendChild(card);
+    syncZbCard(card);
+    var name = card.querySelector('.zb-set-name');
+    if (name) name.focus();
+  }
+  function syncZbCard(card) {
+    if (!card) return;
+    var nameEl = card.querySelector('.zb-set-name');
+    var treeEl = card.querySelector('.zb-set-tree');
+    var charsEl = card.querySelector('.zb-set-chars');
+    var defEl = card.querySelector('input[name="zb_default"]');
+    var name = nameEl ? (nameEl.value || '').trim() : '';
+    var bind = '不绑定';
+    if (treeEl && treeEl.value !== '__none' && treeEl.selectedIndex >= 0) {
+      bind = treeEl.options[treeEl.selectedIndex].text;
+    }
+    var n = charsEl ? zbChars(charsEl.value).length : 0;
+    var b = card.querySelector('.zb-sum-name');
+    var m = card.querySelector('.zb-sum-meta');
+    if (b) b.textContent = name || '未命名字辈';
+    if (m) m.textContent = '绑定 ' + bind + ' · ' + n + ' 个字辈' + (defEl && defEl.checked ? ' · 默认' : '');
+  }
+  var zbAdd = document.getElementById('zbAddSet');
+  if (zbAdd) zbAdd.addEventListener('click', function () {
+    var tpl = document.getElementById('zbSetTpl');
+    if (!tpl) return;
+    zbCardAdd(tpl.content.firstElementChild.cloneNode(true));
+  });
+  var zbBox = document.getElementById('zbSets');
+  if (zbBox) {
+    zbBox.addEventListener('click', function (e) {
+      var sum = e.target.closest ? e.target.closest('.zb-set-sum') : null;
+      if (sum) {
+        var card = sum.closest('.zb-set');
+        card.classList.toggle('open');
+        var tip = sum.querySelector('i');
+        if (tip) tip.textContent = card.classList.contains('open') ? '收起' : '展开';
+        return;
+      }
+      var btn = e.target.closest ? e.target.closest('.zb-set-del') : null;
+      if (!btn) return;
+      card = btn.closest('.zb-set');
+      if (!card) return;
+      card.remove();
+      if (!zbBox.querySelector('input[name="zb_default"]:checked')) {
+        var first = zbBox.querySelector('input[name="zb_default"]');
+        if (first) first.checked = true;
+      }
+    });
+    zbBox.addEventListener('input', function (e) {
+      var card = e.target.closest ? e.target.closest('.zb-set') : null;
+      if (card) syncZbCard(card);
+    });
+    zbBox.addEventListener('change', function (e) {
+      if (e.target && e.target.name === 'zb_default') {
+        zbBox.querySelectorAll('.zb-set').forEach(syncZbCard);
+      } else {
+        var card = e.target.closest ? e.target.closest('.zb-set') : null;
+        if (card) syncZbCard(card);
+      }
+    });
+  }
+
   document.getElementById('zbSave').addEventListener('click', function () {
-    var raw = document.getElementById('zb_list').value;
-    var zb = raw.split(/[\s,，、]+/).map(function (s) { return s.trim(); }).filter(function (s) { return s; });
+    var cards = Array.prototype.slice.call(document.querySelectorAll('#zbSets .zb-set'));
+    var sets = cards.map(function (card, i) {
+      var treeEl = card.querySelector('.zb-set-tree');
+      return {
+        id: card.dataset.id || ('zb' + (i + 1)),
+        name: (card.querySelector('.zb-set-name').value || '').trim() || '字辈表',
+        tree: treeEl && treeEl.value !== '__none' ? treeEl.value : null,
+        chars: zbChars(card.querySelector('.zb-set-chars').value),
+        view: {
+          size: card.querySelector('.zb-set-size').value,
+          font: card.querySelector('.zb-set-font').value,
+          direction: card.querySelector('.zb-set-dir').value,
+          cols: parseInt(card.querySelector('.zb-set-cols').value, 10) || 5
+        }
+      };
+    }).filter(function (s) { return s.chars.length; });
+    var checked = document.querySelector('#zbSets input[name="zb_default"]:checked');
+    var defId = checked ? checked.value : (sets[0] ? sets[0].id : '');
+    var defSet = null;
+    sets.forEach(function (s) { if (s.id === defId) defSet = s; });
+    if (!defSet) defSet = sets[0] || null;
     var data = {
-      zi_bei: zb,
+      zi_bei: defSet ? defSet.chars : [],
+      zibei_sets: sets,
+      zibei_default: defSet ? defSet.id : '',
       layout: document.getElementById('zb_layout').value
     };
     api('save_settings', data, function (r) { if (r.ok) { toast('已保存'); loadAll(); } else toast(r.msg || '保存失败'); });
   });
 
+  /* ---------- 族史（Markdown 编辑 + 预览） ---------- */
+  (function () {
+    var ta = document.getElementById('ch_content');
+    if (!ta) return;
+    var prev = document.getElementById('ch_preview');
+    var editBtn = document.getElementById('chEditBtn');
+    var prevBtn = document.getElementById('chPreviewBtn');
+    var titleEl = document.getElementById('ch_title');
+    var toolbar = document.getElementById('chToolbar');
+
+    function lineStart(s, pos) { return s.lastIndexOf('\n', pos - 1) + 1; }
+    function refreshPreview() {
+      api('preview_md', { content: ta.value }, function (r) {
+        prev.innerHTML = r && r.ok ? (r.html || '<p class="ad-muted">（还没有内容）</p>') : '<p class="ad-muted">预览失败</p>';
+      });
+    }
+    function showPreview(on) {
+      prev.hidden = !on;
+      ta.hidden = on;
+      prevBtn.classList.toggle('on', on);
+      editBtn.classList.toggle('on', !on);
+      if (on) refreshPreview();
+    }
+    if (prevBtn) prevBtn.addEventListener('click', function () { showPreview(true); });
+    if (editBtn) editBtn.addEventListener('click', function () { showPreview(false); ta.focus(); });
+
+    if (toolbar) toolbar.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('button[data-md]') : null;
+      if (!btn) return;
+      var type = btn.dataset.md;
+      if (type === 'hr') {
+        var s0 = ta.selectionStart, e0 = ta.selectionEnd;
+        ta.setRangeText('\n\n---\n\n', s0, e0, 'end');
+      } else if (type === 'h2' || type === 'ul' || type === 'ol' || type === 'quote') {
+        var pre = type === 'h2' ? '## ' : type === 'ul' ? '- ' : type === 'ol' ? '1. ' : '> ';
+        var start = ta.selectionStart;
+        var ls = lineStart(ta.value, start);
+        ta.value = ta.value.slice(0, ls) + pre + ta.value.slice(ls);
+        ta.selectionStart = ta.selectionEnd = start + pre.length;
+      } else {
+        var map = {
+          bold: ['**', '**', '粗体'],
+          italic: ['*', '*', '斜体'],
+          link: ['[', '](https://)', '链接文字']
+        };
+        var m = map[type];
+        if (!m) return;
+        var a = ta.selectionStart, b = ta.selectionEnd;
+        var sel = ta.value.slice(a, b) || m[2];
+        var txt = m[0] + sel + m[1];
+        ta.setRangeText(txt, a, b, 'end');
+      }
+      ta.focus();
+      if (!prev.hidden) refreshPreview();
+    });
+
+    var saveBtn = document.getElementById('chSave');
+    if (saveBtn) saveBtn.addEventListener('click', function () {
+      api('save_settings', {
+        chronicle: {
+          title: titleEl ? titleEl.value.trim() : '',
+          content: ta.value
+        }
+      }, function (r) {
+        if (r.ok) { toast('族史已保存'); loadAll(); } else toast(r.msg || '保存失败');
+      });
+    });
+  })();
+
   /* ---------- 设置：启动页 / 前台菜单 ---------- */
   var NAV_ITEMS = [
-    ['tree', '族谱'], ['quotes', '语录'], ['album', '相册'], ['history', '历史'],
+    ['tree', '族谱'], ['zibei', '字辈'], ['chronicle', '族史'], ['quotes', '语录'], ['album', '相册'], ['history', '历史'],
     ['land', '土地'], ['grave', '坟茔'], ['gifts', '礼尚往来'], ['submit', '续谱']
   ];
   function navOrder() {
@@ -262,7 +428,22 @@
     (Array.isArray(saved) ? saved : []).forEach(function (k) {
       if (all.indexOf(k) !== -1 && out.indexOf(k) === -1) out.push(k);
     });
-    all.forEach(function (k) { if (out.indexOf(k) === -1) out.push(k); });
+    // 新增菜单按默认位置就近插入，避免总是落到最后
+    all.forEach(function (k, idx) {
+      if (out.indexOf(k) !== -1) return;
+      var pos = out.length, placed = false;
+      for (var j = idx - 1; j >= 0; j--) {
+        var p = out.indexOf(all[j]);
+        if (p !== -1) { pos = p + 1; placed = true; break; }
+      }
+      if (!placed) {
+        for (var m = idx + 1; m < all.length; m++) {
+          var q = out.indexOf(all[m]);
+          if (q !== -1) { pos = q; break; }
+        }
+      }
+      out.splice(pos, 0, k);
+    });
     return out;
   }
   function bindNavDrag(box) {

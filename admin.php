@@ -173,13 +173,20 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   #navMenuList label.drag-over{background:rgba(255,117,0,.16);box-shadow:inset 0 0 0 1px rgba(255,117,0,.35);}
   .ad-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;}
   .ad-row label{font-size:12px;font-weight:600;color:var(--ink-soft);min-width:84px;}
-  .ad-row input[type=text],.ad-row select,.ad-row textarea{flex:1;font:inherit;font-size:13px;padding:8px 11px;border:1px solid var(--hair);border-radius:8px;background:#fff;color:var(--ink);outline:none;min-width:160px;}
+  .ad-row input[type=text],.ad-row input[type=number],.ad-row select,.ad-row textarea{flex:1;font:inherit;font-size:13px;padding:8px 11px;border:1px solid var(--hair);border-radius:8px;background:#fff;color:var(--ink);outline:none;min-width:160px;}
+  .ad-row input[type=number]{max-width:120px;}
   .ad-row textarea{font-family:var(--mono);min-height:54px;}
   .ad-search{font:inherit;font-size:13px;padding:8px 11px;border:1px solid var(--hair);border-radius:0;background:#fff;color:var(--ink);outline:none;min-width:200px;max-width:280px;flex:0 1 260px;}
   .ad-search:focus{border-color:var(--accent);}
   #geFilter{border-radius:0;}
   .ad-empty td{color:var(--muted);font-size:12.5px;padding:18px 10px;}
   .ad-note{margin:0 0 14px;padding:10px 12px;border-left:2px solid var(--accent);background:rgba(255,117,0,.07);color:var(--ink-soft);font-size:12.5px;line-height:1.7;}
+  .zb-sets{display:flex;flex-direction:column;gap:10px;margin:8px 0 12px;}
+  .zb-set{border:1px solid var(--hair);border-radius:10px;padding:10px 12px;background:#fff;}
+  .zb-set .ad-row{margin:0 0 8px;}
+  .zb-set-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+  .zb-set-del{border:0;background:rgba(10,10,10,.06);border-radius:999px;padding:5px 10px;font-size:12px;color:var(--ink-soft);cursor:pointer;}
+  .zb-set-del:hover{background:rgba(255,117,0,.12);color:var(--accent);}
   .ad-color{display:flex;align-items:center;gap:10px;}
   .ad-color input[type=color]{width:46px;height:32px;border:0;border-radius:6px;background:none;padding:0;}
   .ad-muted{color:var(--muted);font-size:12px;font-family:var(--mono);letter-spacing:.04em;}
@@ -243,6 +250,30 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   .ad-up{display:flex;align-items:center;gap:12px;margin-top:8px;flex-wrap:wrap;}
   .ad-up input[type=file]{font-size:11.5px;color:var(--muted);max-width:230px;}
   .ad-up .ad-muted{font-size:11px;}
+  /* 族史编辑器 */
+  .ch-editor{border:1px solid var(--hair);border-radius:10px;overflow:hidden;margin-bottom:14px;background:#fff;}
+  .ch-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;background:var(--bg);border-bottom:1px solid var(--hair-soft);}
+  .ch-toolbar button{border:0;border-radius:6px;background:#fff;box-shadow:inset 0 0 0 1px var(--hair);color:var(--ink-soft);font:inherit;font-size:12px;padding:5px 9px;cursor:pointer;}
+  .ch-toolbar button:hover{color:var(--accent);}
+  .ch-toolbar .ch-tool-sp{flex:1;}
+  .ch-toolbar .ch-mode.on{background:var(--accent);color:#fff;box-shadow:none;}
+  #ch_content{display:block;width:100%;min-height:420px;border:0;resize:vertical;padding:16px 18px;font-family:var(--mono);font-size:13px;line-height:1.9;color:var(--ink);outline:none;}
+  .ch-preview{padding:20px 22px;min-height:420px;overflow:auto;}
+  .ch-preview[hidden],#ch_content[hidden]{display:none;}
+  .ch-doc{font-size:14.5px;line-height:2;color:var(--ink);}
+  .ch-doc h1,.ch-doc h2,.ch-doc h3,.ch-doc h4{font-family:var(--din);letter-spacing:.02em;line-height:1.5;margin:1.4em 0 .6em;}
+  .ch-doc h1{font-size:24px;}
+  .ch-doc h2{font-size:19px;padding-bottom:6px;border-bottom:1px solid var(--hair-soft);}
+  .ch-doc h3{font-size:16px;}
+  .ch-doc p{margin:.7em 0;}
+  .ch-doc ul,.ch-doc ol{margin:.6em 0;padding-left:1.6em;}
+  .ch-doc li{margin:.3em 0;}
+  .ch-doc blockquote{margin:1em 0;padding:10px 14px;border-left:3px solid var(--accent);background:rgba(255,117,0,.06);color:var(--ink-soft);}
+  .ch-doc blockquote p{margin:0;}
+  .ch-doc hr{border:0;border-top:1px solid var(--hair);margin:1.6em 0;}
+  .ch-doc code{font-family:var(--mono);font-size:.92em;background:var(--bg-2);padding:1px 5px;border-radius:4px;}
+  .ch-doc img{max-width:100%;border-radius:8px;display:block;margin:1em 0;}
+  .ch-doc a{color:var(--accent);}
   @media (max-width:760px){
     .ad-wrap{margin-top:66px;padding:0 12px;}
     .ad-panel{padding:14px;}
@@ -276,6 +307,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   <div class="ad-nav">
     <button data-tab="members" class="on">成员管理</button>
     <button data-tab="zb">字辈与排列</button>
+    <button data-tab="chronicle">族史</button>
     <button data-tab="lines">连线类型</button>
     <button data-tab="users">用户管理</button>
     <button data-tab="gifts">礼尚往来</button>
@@ -362,7 +394,109 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   <!-- 字辈与排列 -->
   <section class="ad-panel" id="tab-zb">
     <h2>字辈与排列</h2>
-    <div class="ad-row"><label>字辈序列</label><textarea id="zb_list" placeholder="用空格或逗号分隔，如：仁 德 朝 众 大 ……"><?= htmlspecialchars(implode(' ', $settings['zi_bei'] ?? [])) ?></textarea></div>
+    <?php $zbSets = zp_zibei_sets($settings); $zbDef = zp_zibei_default($settings); $zbDefId = $zbDef['id'] ?? ''; ?>
+    <h2 style="margin-bottom:8px">字辈表</h2>
+    <p class="ad-muted">可以建多套字辈表，分别绑定一个家族；前台「字辈」页可切换。绑定后，按字辈筛选只会显示该家族的族人。</p>
+    <div class="zb-sets" id="zbSets">
+      <?php foreach ($zbSets as $s):
+        $sv = $s['view'];
+        $bindName = '不绑定';
+        if ($s['tree'] !== null) {
+          $bt = zp_tree_by_slug($settings, $s['tree']);
+          $bindName = $bt ? $bt['name'] : '家族已删除';
+        }
+      ?>
+        <div class="ad-sub zb-set" data-id="<?= htmlspecialchars($s['id']) ?>">
+          <button type="button" class="ad-sub-sum zb-set-sum">
+            <b class="zb-sum-name"><?= htmlspecialchars($s['name']) ?></b>
+            <span class="zb-sum-meta">绑定 <?= htmlspecialchars($bindName) ?> · <?= count($s['chars']) ?> 个字辈<?= $s['id'] === $zbDefId ? ' · 默认' : '' ?></span>
+            <i>展开</i>
+          </button>
+          <div class="ad-sub-body">
+            <div class="ad-row"><label>名称</label><input class="zb-set-name" type="text" value="<?= htmlspecialchars($s['name']) ?>" placeholder="如 刘族字辈"></div>
+            <div class="ad-row"><label>绑定家族</label>
+              <select class="zb-set-tree">
+                <option value="__none"<?= $s['tree'] === null ? ' selected' : '' ?>>不绑定（显示所有族人）</option>
+                <?php foreach ($all_trees as $t): ?>
+                  <option value="<?= htmlspecialchars($t['slug']) ?>"<?= $s['tree'] === $t['slug'] ? ' selected' : '' ?>><?= htmlspecialchars($t['name']) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+            <div class="ad-row"><label>字辈序列</label><textarea class="zb-set-chars" placeholder="用空格或逗号分隔，如：仁 德 朝 众 大 ……"><?= htmlspecialchars(implode(' ', $s['chars'])) ?></textarea></div>
+            <div class="ad-row"><label>字号</label>
+              <select class="zb-set-size">
+                <option value="sm"<?= $sv['size'] === 'sm' ? ' selected' : '' ?>>小（48px）</option>
+                <option value="md"<?= $sv['size'] === 'md' ? ' selected' : '' ?>>中（68px）</option>
+                <option value="lg"<?= $sv['size'] === 'lg' ? ' selected' : '' ?>>大（88px）</option>
+                <option value="xl"<?= $sv['size'] === 'xl' ? ' selected' : '' ?>>特大（112px）</option>
+              </select>
+            </div>
+            <div class="ad-row"><label>字体</label>
+              <select class="zb-set-font">
+                <option value="serif"<?= $sv['font'] === 'serif' ? ' selected' : '' ?>>宋体</option>
+                <option value="kai"<?= $sv['font'] === 'kai' ? ' selected' : '' ?>>楷体</option>
+                <option value="sans"<?= $sv['font'] === 'sans' ? ' selected' : '' ?>>黑体</option>
+              </select>
+            </div>
+            <div class="ad-row"><label>排列</label>
+              <select class="zb-set-dir">
+                <option value="horizontal"<?= $sv['direction'] === 'horizontal' ? ' selected' : '' ?>>横排（自动换行）</option>
+                <option value="vertical"<?= $sv['direction'] === 'vertical' ? ' selected' : '' ?>>竖排（从右到左）</option>
+              </select>
+            </div>
+            <div class="ad-row"><label>排列字数</label>
+              <input class="zb-set-cols" type="number" min="1" max="20" step="1" value="<?= (int) $sv['cols'] ?>">
+              <span class="ad-muted">横排时每行几个字，竖排时每列几个字。</span>
+            </div>
+            <div class="zb-set-foot">
+              <label class="ad-check"><input type="radio" name="zb_default" value="<?= htmlspecialchars($s['id']) ?>"<?= $s['id'] === $zbDefId ? ' checked' : '' ?>> 默认显示</label>
+              <button type="button" class="zb-set-del">删除</button>
+            </div>
+          </div>
+        </div>
+      <?php endforeach; ?>
+    </div>
+    <div class="ad-row"><button type="button" class="zp-btn ghost" id="zbAddSet">＋ 添加字辈表</button></div>
+
+    <template id="zbSetTpl">
+      <div class="ad-sub zb-set" data-id="">
+        <button type="button" class="ad-sub-sum zb-set-sum">
+          <b class="zb-sum-name">新字辈表</b>
+          <span class="zb-sum-meta">绑定 不绑定 · 0 个字辈</span>
+          <i>收起</i>
+        </button>
+        <div class="ad-sub-body">
+          <div class="ad-row"><label>名称</label><input class="zb-set-name" type="text" value="" placeholder="如 麻族字辈"></div>
+          <div class="ad-row"><label>绑定家族</label>
+            <select class="zb-set-tree">
+              <option value="__none" selected>不绑定（显示所有族人）</option>
+              <?php foreach ($all_trees as $t): ?>
+                <option value="<?= htmlspecialchars($t['slug']) ?>"><?= htmlspecialchars($t['name']) ?></option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+          <div class="ad-row"><label>字辈序列</label><textarea class="zb-set-chars" placeholder="用空格或逗号分隔，如：仁 德 朝 众 大 ……"></textarea></div>
+          <div class="ad-row"><label>字号</label>
+            <select class="zb-set-size"><option value="sm">小（48px）</option><option value="md">中（68px）</option><option value="lg" selected>大（88px）</option><option value="xl">特大（112px）</option></select>
+          </div>
+          <div class="ad-row"><label>字体</label>
+            <select class="zb-set-font"><option value="serif" selected>宋体</option><option value="kai">楷体</option><option value="sans">黑体</option></select>
+          </div>
+          <div class="ad-row"><label>排列</label>
+            <select class="zb-set-dir"><option value="horizontal" selected>横排（自动换行）</option><option value="vertical">竖排（从右到左）</option></select>
+          </div>
+          <div class="ad-row"><label>排列字数</label>
+            <input class="zb-set-cols" type="number" min="1" max="20" step="1" value="5">
+            <span class="ad-muted">横排时每行几个字，竖排时每列几个字。</span>
+          </div>
+          <div class="zb-set-foot">
+            <label class="ad-check"><input type="radio" name="zb_default" value=""> 默认显示</label>
+            <button type="button" class="zb-set-del">删除</button>
+          </div>
+        </div>
+      </div>
+    </template>
+
     <p class="ad-muted">左侧为长辈（大字辈），右侧为晚辈（小字辈）。如「仁德朝众大…永远照光明」，仁是最高辈、明是最低辈。<br>
       选了「自定义」就到<a href="editor.php" style="color:var(--accent)">画布编辑器</a>里自己摆位置，摆好点「保存」，前台族谱会长得和编辑器里一样。</p>
     <div class="ad-row"><label>排列方向</label>
@@ -372,6 +506,35 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
     <h2 style="margin-top:22px">启动页</h2>
     <p class="ad-muted">启动页已移到「设置」标签下统一管理。</p>
     <div class="ad-row" style="justify-content:flex-end"><button class="zp-btn accent" id="zbSave">保存</button></div>
+  </section>
+
+  <!-- 族史 -->
+  <?php $chAdmin = is_array($settings['chronicle'] ?? null) ? $settings['chronicle'] : []; ?>
+  <section class="ad-panel" id="tab-chronicle">
+    <h2>族史</h2>
+    <p class="ad-muted" style="line-height:1.8">记家族源流、祖坟与支脉轶事，前台「族史」页会按这里的 Markdown 排版显示。<br>
+      支持：<code># 标题</code>、<code>- 列表</code>、<code>1. 列表</code>、<code>&gt; 引用</code>、<code>**粗体**</code>、<code>*斜体*</code>、<code>[文字](链接)</code>、<code>---</code> 分隔线。</p>
+    <div class="ad-row"><label>标题</label><input id="ch_title" type="text" maxlength="60" value="<?= htmlspecialchars($chAdmin['title'] ?? '族史') ?>" placeholder="如 刘氏祖宗族谱"></div>
+    <div class="ch-editor">
+      <div class="ch-toolbar" id="chToolbar">
+        <button type="button" data-md="h2" title="二级标题">H2</button>
+        <button type="button" data-md="bold" title="粗体"><b>B</b></button>
+        <button type="button" data-md="italic" title="斜体"><i>I</i></button>
+        <button type="button" data-md="ul" title="无序列表">列表</button>
+        <button type="button" data-md="ol" title="有序列表">1.</button>
+        <button type="button" data-md="quote" title="引用">引用</button>
+        <button type="button" data-md="link" title="链接">链接</button>
+        <button type="button" data-md="hr" title="分隔线">分隔线</button>
+        <span class="ch-tool-sp"></span>
+        <button type="button" class="ch-mode on" id="chEditBtn">编辑</button>
+        <button type="button" class="ch-mode" id="chPreviewBtn">预览</button>
+      </div>
+      <div class="ch-editwrap">
+        <textarea id="ch_content" spellcheck="false" placeholder="## 小标题&#10;&#10;在这里写下家族的故事……"><?= htmlspecialchars($chAdmin['content'] ?? '') ?></textarea>
+        <div id="ch_preview" class="ch-preview ch-doc" hidden></div>
+      </div>
+    </div>
+    <div class="ad-row" style="justify-content:flex-end"><button class="zp-btn accent" id="chSave">保存</button></div>
   </section>
 
   <!-- 连线类型 -->

@@ -364,6 +364,14 @@ switch ($action) {
         zp_json(['ok' => true]);
         break;
 
+    /* ============ 预览 Markdown（管理员） ============ */
+    case 'preview_md':
+        require_post();
+        require_admin();
+        $in = zp_input();
+        zp_json(['ok' => true, 'html' => zp_md((string) ($in['content'] ?? ''))]);
+        break;
+
     /* ============ 保存设置（管理员） ============ */
     case 'save_settings':
         require_post();
@@ -373,6 +381,48 @@ switch ($action) {
 
         if (isset($in['zi_bei']) && is_array($in['zi_bei'])) {
             $settings['zi_bei'] = array_values(array_filter(array_map('trim', $in['zi_bei']), fn($x) => $x !== ''));
+        }
+        // 多套字辈表：可分别绑定家族，并指定默认显示
+        if (isset($in['zibei_sets']) && is_array($in['zibei_sets'])) {
+            $validTrees = array_column(zp_trees($settings), 'slug');
+            $sets = [];
+            $usedIds = [];
+            foreach ($in['zibei_sets'] as $i => $s) {
+                if (!is_array($s)) continue;
+                $chars = [];
+                foreach ((array) ($s['chars'] ?? []) as $c) {
+                    $c = trim((string) $c);
+                    if ($c !== '') $chars[] = $c;
+                }
+                if (!$chars) continue;
+                $id = preg_replace('/[^\w\-]/', '', (string) ($s['id'] ?? ''));
+                if ($id === '' || in_array($id, $usedIds, true)) {
+                    $base = $id !== '' ? $id : 'zb' . ($i + 1);
+                    $id = $base;
+                    $n = 2;
+                    while (in_array($id, $usedIds, true)) { $id = $base . $n; $n++; }
+                }
+                $usedIds[] = $id;
+                $name = trim((string) ($s['name'] ?? ''));
+                $tree = array_key_exists('tree', $s) && $s['tree'] !== null ? (string) $s['tree'] : null;
+                if ($tree !== null && !in_array($tree, $validTrees, true)) $tree = null;
+                $sets[] = [
+                    'id'    => $id,
+                    'name'  => $name !== '' ? $name : '字辈表',
+                    'tree'  => $tree,
+                    'chars' => $chars,
+                    'view'  => zp_zibei_view($s['view'] ?? [], $settings['zibei_view'] ?? []),
+                ];
+            }
+            $settings['zibei_sets'] = $sets;
+            $def = preg_replace('/[^\w\-]/', '', (string) ($in['zibei_default'] ?? ''));
+            $defSet = null;
+            foreach ($sets as $s) {
+                if ($s['id'] === $def) { $defSet = $s; break; }
+            }
+            if (!$defSet && $sets) $defSet = $sets[0];
+            $settings['zibei_default'] = $defSet ? $defSet['id'] : '';
+            $settings['zi_bei'] = $defSet ? $defSet['chars'] : [];
         }
         if (isset($in['layout']) && in_array($in['layout'], ['horizontal', 'vertical', 'custom'], true)) {
             if ($in['layout'] === 'custom') {
@@ -441,6 +491,26 @@ switch ($action) {
                 if (in_array($k, $valid, true) && !in_array($k, $order, true)) $order[] = $k;
             }
             $settings['nav_order'] = $order;
+        }
+        // 前台「族史」页（Markdown）
+        if (isset($in['chronicle']) && is_array($in['chronicle'])) {
+            $ch = $in['chronicle'];
+            $title = trim((string) ($ch['title'] ?? ''));
+            $settings['chronicle'] = [
+                'title'   => $title !== '' ? $title : '族史',
+                'content' => (string) ($ch['content'] ?? ''),
+                'updated' => date('Y-m-d H:i:s'),
+            ];
+        }
+        // 前台「字辈」页显示方式
+        if (isset($in['zibei_view']) && is_array($in['zibei_view'])) {
+            $v = $in['zibei_view'];
+            $settings['zibei_view'] = [
+                'size'      => in_array(($v['size'] ?? ''), ['sm', 'md', 'lg', 'xl'], true) ? $v['size'] : 'lg',
+                'font'      => in_array(($v['font'] ?? ''), ['serif', 'kai', 'sans'], true) ? $v['font'] : 'serif',
+                'direction' => (($v['direction'] ?? '') === 'vertical') ? 'vertical' : 'horizontal',
+                'cols'      => max(1, min(20, (int) ($v['cols'] ?? 5))),
+            ];
         }
         // 多族谱图：名称 + URL 标识（slug），数据按 tree_id 分开
         if (isset($in['trees']) && is_array($in['trees'])) {

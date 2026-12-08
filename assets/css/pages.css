@@ -15,10 +15,16 @@ body { padding-top: 54px; }
 .pg-hero-en { font-family: var(--mono); font-size: 10px; letter-spacing: .34em; color: var(--accent); }
 .pg-hero h1 { font-family: var(--din); font-size: 34px; font-weight: 700; letter-spacing: .06em; margin: 8px 0 8px; }
 .pg-hero p { margin: 0; color: var(--ink-soft); font-size: 14px; line-height: 1.8; }
-.pg-hero-meta { display: flex; gap: 18px; margin-top: 14px; font-family: var(--mono); font-size: 11px; letter-spacing: .1em; color: var(--muted); }
+.pg-hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 14px; font-family: var(--mono); font-size: 11px; letter-spacing: .1em; color: var(--muted); }
 .pg-hero-meta b { color: var(--ink); font-size: 13px; }
 .pg-hero-act { position: absolute; right: 0; top: 10px; text-decoration: none; }
 .pg-hero-act.zp-btn { border-radius: 999px; padding: 7px 15px; font-size: 12.5px; letter-spacing: .04em; }
+.pg-hero-actions { position: absolute; right: 0; top: 10px; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.pg-hero-actions .pg-hero-act { position: relative; top: auto; right: auto; margin: 0; }
+.zb-switch { font-family: var(--din); letter-spacing: .03em; }
+.zb-filter { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; }
+.zb-filter-label { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; color: var(--muted); }
+.zb-filter-caps { font-family: var(--din); letter-spacing: .03em; max-width: 100%; }
 
 /* —— 筛选 —— */
 .pg-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 20px 0 22px; }
@@ -114,7 +120,7 @@ body { padding-top: 54px; }
 @media (max-width: 760px) {
   .pg-wrap { padding: 24px 14px 56px; }
   .pg-hero h1 { font-size: 26px; }
-  .pg-hero-act { position: static; display: inline-block; margin-top: 14px; }
+  .pg-hero-act { position: relative; display: inline-block; margin-top: 14px; }
   .q-grid { grid-template-columns: 1fr; }
   .q-grid.is-list .q-card { flex-direction: column; align-items: stretch; gap: 10px; padding: 18px 20px 16px; }
   .q-grid.is-list .q-foot { border-top: 1px dashed var(--hair-soft); padding-top: 12px; min-width: 0; }
@@ -123,4 +129,84 @@ body { padding-top: 54px; }
   .tl-year { grid-column: 2; grid-row: 1; text-align: left; padding: 0 0 6px; }
   .tl-rail { grid-column: 1; grid-row: 1 / 3; }
   .tl-card { grid-column: 2; grid-row: 2; margin-bottom: 14px; }
+}
+
+/* —— 字辈页：大字展示 —— */
+.zb-stage { padding: 38px 0 22px; display: flex; justify-content: center; }
+.zb-display {
+  display: grid;
+  grid-template-columns: repeat(var(--zb-cols, 5), max-content);
+  justify-content: center; justify-items: center;
+  gap: 16px 24px; max-width: 100%;
+}
+.zb-display span {
+  font-size: min(var(--zb-size, 88px), calc((100vw - 80px) / var(--zb-across, 5) - 24px));
+  line-height: 1; font-weight: 600; color: var(--ink);
+}
+.zb-display.font-serif span { font-family: "Songti SC", "SimSun", "Noto Serif CJK SC", "Source Han Serif SC", serif; }
+.zb-display.font-kai span { font-family: "Kaiti SC", "KaiTi", "STKaiti", "Noto Serif CJK SC", serif; }
+.zb-display.font-sans span { font-family: var(--zh); font-weight: 700; }
+.zb-display.dir-vertical {
+  grid-template-columns: none;
+  grid-template-rows: repeat(var(--zb-cols, 5), max-content);
+  grid-auto-flow: column;
+  direction: rtl;
+}
+.zb-display.dir-vertical span {
+  font-size: min(var(--zb-size, 88px), calc((100vw - 80px) / var(--zb-across, 1) - 24px), calc((66vh - 30px) / var(--zb-cols, 5)));
+}
+.zb-blank { margin-top: 34px; }
+
+/* 字辈页的族人列表 */
+.zb-people { margin-top: 34px; padding-top: 22px; border-top: 1px solid var(--hair); }
+.zb-people-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.zb-people-head h2 { font-family: var(--din); font-size: 18px; font-weight: 700; letter-spacing: .04em; margin: 0; }
+.zb-people-head span { font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; color: var(--muted); }
+.zb-people-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.zb-person { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid var(--hair-soft); border-radius: 8px; background: rgba(255,255,255,.45); }
+.zb-person b { font-size: 14px; font-weight: 600; color: var(--ink); }
+.zb-person span { font-family: var(--mono); font-size: 10px; letter-spacing: .04em; color: var(--muted); }
+.zb-people-empty { margin: 0; color: var(--muted); font-size: 13px; }
+
+/* —— 族史正文 —— */
+.ch-blank { margin-top: 34px; }
+.ch-doc {
+  max-width: 760px; margin: 30px auto 0; font-size: 15px; line-height: 2; color: var(--ink);
+  text-align: justify; word-break: break-word;
+}
+.ch-doc h1, .ch-doc h2, .ch-doc h3, .ch-doc h4 {
+  font-family: var(--din); letter-spacing: .04em; line-height: 1.5; margin: 1.6em 0 .7em;
+}
+.ch-doc h1 { font-size: 26px; margin-top: 0; }
+.ch-doc h2 { font-size: 20px; padding-bottom: 7px; border-bottom: 1px solid var(--hair-soft); }
+.ch-doc h3 { font-size: 17px; }
+.ch-doc h4 { font-size: 15px; }
+.ch-doc p { margin: .8em 0; }
+.ch-doc ul, .ch-doc ol { margin: .7em 0; padding-left: 1.7em; }
+.ch-doc li { margin: .35em 0; }
+.ch-doc blockquote {
+  margin: 1.1em 0; padding: 11px 15px; border-left: 3px solid var(--accent);
+  background: rgba(255, 117, 0, .06); color: var(--ink-soft);
+}
+.ch-doc blockquote p { margin: 0; }
+.ch-doc hr { border: 0; border-top: 1px solid var(--hair); margin: 1.8em 0; }
+.ch-doc code {
+  font-family: var(--mono); font-size: .92em; background: var(--bg-2);
+  padding: 1px 5px; border-radius: 4px;
+}
+.ch-doc img { max-width: 100%; border-radius: 8px; display: block; margin: 1.1em 0; }
+.ch-doc a { color: var(--accent); }
+
+@media (max-width: 760px) {
+  .pg-hero-actions { position: static; justify-content: flex-start; margin-top: 14px; }
+  .pg-hero-actions .pg-hero-act { margin-top: 0; }
+}
+
+@media (max-width: 520px) {
+  .zb-stage { padding: 26px 0 12px; }
+  .zb-display { gap: 10px 14px; }
+  .zb-display span { font-size: min(var(--zb-size, 88px), calc((100vw - 40px) / var(--zb-across, 5) - 14px)); }
+  .zb-display.dir-vertical span {
+    font-size: min(var(--zb-size, 88px), calc((100vw - 40px) / var(--zb-across, 1) - 14px), calc((60vh - 30px) / var(--zb-cols, 5)));
+  }
 }

@@ -200,14 +200,27 @@ function zp_default_settings() {
         'menus' => [],            // 自定义前台菜单：[{id,label,url,target}]
         'nav_hidden' => [],       // 前台顶栏隐藏的内置菜单 key
         'nav_order' => [],        // 前台顶栏内置菜单顺序（key 数组）
+        'chronicle' => [          // 前台「族史」页（Markdown）
+            'title' => '族史',
+            'content' => '',
+            'updated' => '',
+        ],
+        'zibei_view' => [         // 前台「字辈」页显示方式
+            'size' => 'lg',       // sm / md / lg / xl
+            'font' => 'serif',    // serif / kai / sans
+            'direction' => 'horizontal', // horizontal / vertical
+            'cols' => 5,          // 横排每行 / 竖排每列的字数
+        ],
     ];
 }
 
 /** 顶部导航项 key => 显示名 */
 function zp_nav_items() {
     return [
-        'tree'    => '族谱',
-        'quotes'  => '语录',
+        'tree'      => '族谱',
+        'zibei'     => '字辈',
+        'chronicle' => '族史',
+        'quotes'    => '语录',
         'album'   => '相册',
         'history' => '历史',
         'land'    => '土地',
@@ -244,6 +257,82 @@ function zp_trees($settings) {
     return $out;
 }
 
+/** 规范化一套字辈的显示方式 */
+function zp_zibei_view($view, $fallback = []) {
+    $f = array_merge(['size' => 'lg', 'font' => 'serif', 'direction' => 'horizontal', 'cols' => 5], is_array($fallback) ? $fallback : []);
+    $v = is_array($view) ? $view : [];
+    $size = $v['size'] ?? '';
+    if (!in_array($size, ['sm', 'md', 'lg', 'xl'], true)) {
+        $size = in_array(($f['size'] ?? ''), ['sm', 'md', 'lg', 'xl'], true) ? $f['size'] : 'lg';
+    }
+    $font = $v['font'] ?? '';
+    if (!in_array($font, ['serif', 'kai', 'sans'], true)) {
+        $font = in_array(($f['font'] ?? ''), ['serif', 'kai', 'sans'], true) ? $f['font'] : 'serif';
+    }
+    $dir = $v['direction'] ?? '';
+    if (!in_array($dir, ['horizontal', 'vertical'], true)) {
+        $dir = in_array(($f['direction'] ?? ''), ['horizontal', 'vertical'], true) ? $f['direction'] : 'horizontal';
+    }
+    return [
+        'size'      => $size,
+        'font'      => $font,
+        'direction' => $dir,
+        'cols'      => max(1, min(20, (int) ($v['cols'] ?? ($f['cols'] ?? 5)))),
+    ];
+}
+
+/** 字辈表：支持多套字辈，每套可绑定一个家族（tree slug，null 表示不绑定） */
+function zp_zibei_sets($settings) {
+    $raw = $settings['zibei_sets'] ?? null;
+    $out = [];
+    if (is_array($raw)) {
+        foreach ($raw as $i => $s) {
+            if (!is_array($s)) continue;
+            $chars = [];
+            foreach ((array) ($s['chars'] ?? []) as $c) {
+                $c = trim((string) $c);
+                if ($c !== '') $chars[] = $c;
+            }
+            if (!$chars) continue;
+            $id = preg_replace('/[^\w\-]/', '', (string) ($s['id'] ?? ''));
+            if ($id === '') $id = 'zb' . ($i + 1);
+            $name = trim((string) ($s['name'] ?? ''));
+            $out[] = [
+                'id'    => $id,
+                'name'  => $name !== '' ? $name : '字辈表',
+                'tree'  => array_key_exists('tree', $s) && $s['tree'] !== null ? (string) $s['tree'] : null,
+                'chars' => $chars,
+                'view'  => zp_zibei_view($s['view'] ?? [], $settings['zibei_view'] ?? []),
+            ];
+        }
+        if ($out) return $out;
+    }
+    // 兼容旧版：settings.zi_bei 当作一套默认字辈；有主谱时默认绑定主谱
+    $legacy = array_values(array_filter(array_map('trim', (array) ($settings['zi_bei'] ?? [])), function ($x) {
+        return $x !== '';
+    }));
+    if (!$legacy) return [];
+    $main = zp_main_tree($settings);
+    return [[
+        'id'    => 'zb_main',
+        'name'  => $main ? ($main['name'] . '字辈') : '默认字辈',
+        'tree'  => $main ? '' : null,
+        'chars' => $legacy,
+        'view'  => zp_zibei_view($settings['zibei_view'] ?? []),
+    ]];
+}
+
+/** 默认显示的字辈表；找不到时取第一套 */
+function zp_zibei_default($settings) {
+    $sets = zp_zibei_sets($settings);
+    if (!$sets) return null;
+    $id = (string) ($settings['zibei_default'] ?? '');
+    foreach ($sets as $s) {
+        if ($s['id'] === $id) return $s;
+    }
+    return $sets[0];
+}
+
 /** 主谱（slug 为空）；没有配置主谱时返回 null */
 function zp_main_tree($settings) {
     foreach (zp_trees($settings) as $t) {
@@ -272,4 +361,78 @@ function zp_asset($rel) {
     $abs = APP_ROOT . '/' . ltrim($rel, '/');
     $v = @filemtime($abs);
     return htmlspecialchars($rel . '?v=' . ($v ?: '1'));
+}
+
+/** 安全的链接地址：只允许 http(s) / 站内路径 / 锚点 / mailto */
+function zp_md_url($url) {
+    $url = trim((string) $url);
+    if ($url === '') return '';
+    if (preg_match('~^(https?://|/|#|mailto:)~i', $url)) return $url;
+    return '';
+}
+
+/** Markdown 行内格式（输入已做 HTML 转义） */
+function zp_md_inline($s) {
+    $s = preg_replace_callback('/!\[([^\]]*)\]\(([^)\s]+)\)/', function ($m) {
+        $u = zp_md_url($m[2]);
+        return $u === '' ? $m[1] : '<img src="' . $u . '" alt="' . $m[1] . '" loading="lazy" referrerpolicy="no-referrer">';
+    }, $s);
+    $s = preg_replace_callback('/\[([^\]]+)\]\(([^)\s]+)\)/', function ($m) {
+        $u = zp_md_url($m[2]);
+        return $u === '' ? $m[1] : '<a href="' . $u . '" target="_blank" rel="noopener">' . $m[1] . '</a>';
+    }, $s);
+    $s = preg_replace('/\*\*(.+?)\*\*/s', '<strong>$1</strong>', $s);
+    $s = preg_replace('/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/s', '<em>$1</em>', $s);
+    $s = preg_replace('/`([^`]+)`/s', '<code>$1</code>', $s);
+    return $s;
+}
+
+/** 轻量 Markdown：标题 / 列表 / 引用 / 分隔线 / 粗斜体 / 链接 / 图片 */
+function zp_md($text) {
+    $text = str_replace(["\r\n", "\r"], "\n", (string) $text);
+    $text = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+    $blocks = preg_split('/\n{2,}/', trim($text));
+    $out = '';
+    foreach ($blocks as $block) {
+        $block = trim($block);
+        if ($block === '') continue;
+        $lines = explode("\n", $block);
+        if (count($lines) === 1 && preg_match('/^(-{3,}|\*{3,})$/', $lines[0])) {
+            $out .= '<hr>';
+            continue;
+        }
+        if (count($lines) === 1 && preg_match('/^(#{1,4})\s+(.*)$/', $lines[0], $m)) {
+            $n = strlen($m[1]);
+            $out .= '<h' . $n . '>' . zp_md_inline($m[2]) . '</h' . $n . '>';
+            continue;
+        }
+        $allUl = true; $allOl = true; $allQuote = true;
+        foreach ($lines as $l) {
+            if (!preg_match('/^\s*[-*]\s+/', $l)) $allUl = false;
+            if (!preg_match('/^\s*\d+\.\s+/', $l)) $allOl = false;
+            if (!preg_match('/^\s*(?:&gt;|>)\s?/', $l)) $allQuote = false;
+        }
+        if ($allUl) {
+            $out .= '<ul>';
+            foreach ($lines as $l) $out .= '<li>' . zp_md_inline(preg_replace('/^\s*[-*]\s+/', '', $l)) . '</li>';
+            $out .= '</ul>';
+            continue;
+        }
+        if ($allOl) {
+            $out .= '<ol>';
+            foreach ($lines as $l) $out .= '<li>' . zp_md_inline(preg_replace('/^\s*\d+\.\s+/', '', $l)) . '</li>';
+            $out .= '</ol>';
+            continue;
+        }
+        if ($allQuote) {
+            $out .= '<blockquote>';
+            foreach ($lines as $l) {
+                $out .= '<p>' . zp_md_inline(preg_replace('/^\s*(?:&gt;|>)\s?/', '', $l)) . '</p>';
+            }
+            $out .= '</blockquote>';
+            continue;
+        }
+        $out .= '<p>' . implode('<br>', array_map('zp_md_inline', $lines)) . '</p>';
+    }
+    return $out;
 }
