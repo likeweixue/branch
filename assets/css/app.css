@@ -23,8 +23,8 @@ button{font-family:inherit; cursor:pointer;}
 /* —— 顶栏 —— */
 .zp-top{position:fixed; left:0; right:0; top:0; height:54px; z-index:50; display:flex; align-items:center; gap:14px;
   padding:0 18px; background:rgba(239,236,231,.82); backdrop-filter:blur(8px); border-bottom:1px solid var(--hair);}
-.zp-brand{display:flex; align-items:baseline; gap:10px;}
-.zp-brand b{font-family:var(--din); font-size:20px; font-weight:700; letter-spacing:.04em;}
+.zp-brand{display:flex; align-items:baseline; gap:10px; flex:0 0 auto;}
+.zp-brand b{font-family:var(--din); font-size:20px; font-weight:700; letter-spacing:.04em; white-space:nowrap;}
 .zp-brand span{font-family:var(--mono); font-size:10px; letter-spacing:.28em; color:var(--muted);}
 .zp-top .spacer{flex:1;}
 .zp-tag{font-family:var(--mono); font-size:10px; letter-spacing:.2em; color:var(--muted); border:1px solid var(--hair); padding:3px 8px; border-radius:20px;}
@@ -35,7 +35,7 @@ button{font-family:inherit; cursor:pointer;}
 .zp-btn.ghost{border-color:var(--hair); color:var(--ink-soft);} .zp-btn.ghost::before{background:var(--ink-soft);}
 .zp-btn.accent{border-color:var(--accent); color:var(--accent);} .zp-btn.accent::before{background:var(--accent);} .zp-btn.accent:hover{color:#fff;}
 /* 顶栏按钮：无边框胶囊背景，点击有按压反馈 */
-.zp-top .zp-btn{border:0; border-radius:999px; padding:7px 14px; background:rgba(10,10,10,.06); box-shadow:0 1px 2px rgba(20,15,10,.10); text-decoration:none; transition:background .16s, transform .1s, color .16s, box-shadow .16s;}
+.zp-top .zp-btn{border:0; border-radius:999px; padding:7px 14px; background:rgba(10,10,10,.06); box-shadow:0 1px 2px rgba(20,15,10,.10); text-decoration:none; white-space:nowrap; flex:0 0 auto; transition:background .16s, transform .1s, color .16s, box-shadow .16s;}
 .zp-top .zp-btn:hover{box-shadow:0 2px 4px rgba(20,15,10,.14);}
 .zp-top .zp-btn:active{box-shadow:0 1px 1px rgba(20,15,10,.1);}
 .zp-top .zp-btn::before{display:none;}
@@ -55,13 +55,15 @@ button{font-family:inherit; cursor:pointer;}
 .zp-top .zp-btn.auth-pill,
 .zp-top .zp-btn.accent,
 .zp-top #zpLogout{height:22px; padding:0 9px; font-size:12px; line-height:22px; display:inline-flex; align-items:center; justify-content:center;}
-.zp-user{display:flex; align-items:center; gap:8px; font-size:13px; color:var(--ink-soft);}
+.zp-user{display:flex; align-items:center; gap:8px; font-size:13px; color:var(--ink-soft); flex:0 0 auto; white-space:nowrap;}
 .zp-user .dot{width:8px; height:8px; border-radius:50%; background:var(--accent);}
 
 /* —— 顶部导航（族谱 / 语录 / 历史）—— */
-.zp-nav{display:flex; align-items:center; gap:2px; margin-left:8px;}
+.zp-nav{display:flex; align-items:center; gap:2px; margin-left:8px; flex:1 1 auto; min-width:0;
+  flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; scrollbar-width:none;}
+.zp-nav::-webkit-scrollbar{display:none;}
 .zp-nav a{position:relative; padding:6px 12px; font-family:var(--din); font-size:13px; letter-spacing:.14em;
-  color:var(--muted); text-decoration:none; border-radius:2px; transition:color .18s, background .18s;}
+  color:var(--muted); text-decoration:none; border-radius:2px; white-space:nowrap; flex:0 0 auto; transition:color .18s, background .18s;}
 .zp-nav a:hover{color:var(--ink); background:rgba(10,10,10,.045);}
 .zp-nav a.on{color:var(--ink);}
 .zp-nav a.on::after{content:""; position:absolute; left:12px; right:12px; bottom:0; height:2px; background:var(--accent);}
@@ -115,11 +117,24 @@ button{font-family:inherit; cursor:pointer;}
 .zp-tip .t-call .lab{font-family:var(--mono); font-size:10px; letter-spacing:.14em; color:var(--muted);}
 .zp-tip .t-call .val{font-family:var(--zh); font-size:16px; font-weight:700; color:var(--accent);}
 
-/* —— 控制条 —— */
-.zp-ctrl{position:fixed; left:18px; bottom:18px; z-index:60; display:flex; flex-direction:column; gap:8px;}
-.zp-ctrl button{width:40px; min-width:40px; height:40px; padding:0; border:1px solid var(--hair); background:var(--card); color:var(--ink-soft); border-radius:50%; font-size:16px; display:flex; align-items:center; justify-content:center; white-space:nowrap; box-shadow:0 4px 12px rgba(0,0,0,.06);}
-.zp-ctrl button:hover{border-color:var(--accent); color:var(--accent);}
-.zp-ctrl button svg{display:block;}
+/* —— 控制条：左上角分段胶囊（默认收起，只露搜索） —— */
+.zp-ctrl{position:fixed; left:16px; top:70px; z-index:60; display:flex; gap:0; padding:3px; border-radius:999px;
+  background:rgba(10,10,10,.05); backdrop-filter:blur(8px); box-shadow:0 4px 14px rgba(20,15,10,.08);}
+.zp-ctrl button{display:inline-flex; align-items:center; gap:5px; max-width:180px; margin-right:2px; overflow:hidden;
+  border:0; background:transparent; color:var(--ink-soft); font-family:var(--din); font-size:12.5px; letter-spacing:.03em;
+  padding:6px 12px; border-radius:999px; white-space:nowrap; cursor:pointer;
+  transition:max-width .22s cubic-bezier(.2,.9,.2,1), opacity .16s ease, padding .22s ease, margin .22s ease, background .15s, color .15s;}
+.zp-ctrl button:hover{background:rgba(255,255,255,.72);}
+.zp-ctrl button.on{background:#fff; color:var(--accent); box-shadow:0 1px 4px rgba(0,0,0,.10);}
+.zp-ctrl button.on .zp-i{stroke-width:1.8;}
+.zp-ctrl.is-collapsed button:not(.on){max-width:0; opacity:0; padding-left:0; padding-right:0; margin-right:0; pointer-events:none;}
+.zp-ctrl .zp-i{width:14px; height:14px; flex:0 0 auto; fill:none; stroke:currentColor; stroke-width:1.45; stroke-linecap:round; stroke-linejoin:round;}
+.zp-ctrl button .lbl{white-space:nowrap;}
+@media (max-width:520px){
+  .zp-ctrl{left:10px; top:62px;}
+  .zp-ctrl button{padding:6px 9px;}
+  .zp-ctrl button .lbl{display:none;}
+}
 
 /* 族人搜索 */
 .zp-search-mask{position:fixed; inset:54px 0 0 0; z-index:80; display:none; align-items:flex-start; justify-content:center; padding-top:11vh; background:rgba(24,22,18,.2);}

@@ -817,20 +817,29 @@
 
   /* ---------------- 控制条 ---------------- */
   function setupControls() {
-    document.getElementById('zpFit').addEventListener('click', fit);
+    var baseLayout = settings.layout === 'vertical' ? 'vertical' : 'horizontal';
+    var baseCustom = settings.layout_mode === 'custom';
+    var ctrl = document.getElementById('zpCtrl');
+    function collapseCtrl() { if (ctrl) ctrl.classList.add('is-collapsed'); }
+
+    document.getElementById('zpFit').addEventListener('click', function () { fit(); collapseCtrl(); });
     var tg = document.getElementById('zpToggle');
     if (tg) tg.title = layoutMode === 'horizontal' ? '切到竖排' : '切到横排';
-    document.getElementById('zpReset').addEventListener('click', function () { view = { x: 0, y: 0, k: 1 }; view.k = 1; fit(); });
+    document.getElementById('zpReset').addEventListener('click', function () { view = { x: 0, y: 0, k: 1 }; view.k = 1; fit(); collapseCtrl(); });
     var zo = document.getElementById('zpZoomOut'), zi = document.getElementById('zpZoomIn');
-    if (zo) zo.addEventListener('click', function () { zoomBy(1 / 1.25); });
-    if (zi) zi.addEventListener('click', function () { zoomBy(1.25); });
+    if (zo) zo.addEventListener('click', function () { zoomBy(1 / 1.25); collapseCtrl(); });
+    if (zi) zi.addEventListener('click', function () { zoomBy(1.25); collapseCtrl(); });
     document.getElementById('zpToggle').addEventListener('click', function () {
-      // 手工布局下点这个 = 回到自动排列（换个方向看）
+      // 切方向：换回保存时的方向时，恢复编辑器手工保存的坐标，避免来回切后布局走样
       layoutMode = layoutMode === 'horizontal' ? 'vertical' : 'horizontal';
-      customMode = false;
+      customMode = layoutMode === baseLayout ? baseCustom : false;
       syncNodeSize();
       this.title = layoutMode === 'horizontal' ? '切到竖排' : '切到横排';
       render();
+      collapseCtrl();
+    });
+    document.addEventListener('click', function (e) {
+      if (ctrl && !ctrl.contains(e.target)) collapseCtrl();
     });
   }
 
@@ -906,7 +915,16 @@
       });
     }
 
-    openBtn.addEventListener('click', open);
+    openBtn.addEventListener('click', function () {
+      var ctrl = document.getElementById('zpCtrl');
+      // 收起时先展开胶囊；展开时再打开搜索并收起
+      if (ctrl && ctrl.classList.contains('is-collapsed')) {
+        ctrl.classList.remove('is-collapsed');
+        return;
+      }
+      open();
+      if (ctrl) ctrl.classList.add('is-collapsed');
+    });
     document.getElementById('zpSearchClose').addEventListener('click', close);
     mask.addEventListener('click', function (e) { if (e.target === mask) close(); });
     input.addEventListener('input', function () { renderList(input.value); });

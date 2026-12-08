@@ -154,13 +154,13 @@ $zp_data = [
 <div class="zp-stage" id="zpStage"></div>
 <div class="zp-empty" id="zpEmpty" style="display:none">尚无家族成员 · 请管理员在后台添加</div>
 
-<div class="zp-ctrl">
-  <button id="zpSearch" title="搜索族人"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"></circle><path d="M10.6 10.6 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg></button>
-  <button id="zpZoomIn" title="放大">＋</button>
-  <button id="zpZoomOut" title="缩小">－</button>
-  <button id="zpFit" title="整棵树塞进一屏">⤢</button>
-  <button id="zpReset" title="重置缩放">⟳</button>
-  <button id="zpToggle" title="横排 / 竖排">⇄</button>
+<div class="zp-ctrl is-collapsed" id="zpCtrl">
+  <button type="button" id="zpSearch" class="on" title="搜索族人"><svg class="zp-i" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6"></circle><path d="M10.6 10.6 14 14"></path></svg><span class="lbl">搜索</span></button>
+  <button type="button" id="zpZoomIn" title="放大"><svg class="zp-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.6v8.8M3.6 8h8.8"></path></svg><span class="lbl">放大</span></button>
+  <button type="button" id="zpZoomOut" title="缩小"><svg class="zp-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.6 8h8.8"></path></svg><span class="lbl">缩小</span></button>
+  <button type="button" id="zpFit" title="整棵树塞进一屏"><svg class="zp-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.6H2.6V6M10 2.6h3.4V6M6 13.4H2.6V10M10 13.4h3.4V10"></path></svg><span class="lbl">全屏</span></button>
+  <button type="button" id="zpReset" title="重置缩放"><svg class="zp-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.7-3.7"></path><path d="M13.3 2.6v2.8h-2.8"></path></svg><span class="lbl">重置</span></button>
+  <button type="button" id="zpToggle" title="切到横排"><svg class="zp-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 5.6h9.2M9.3 3.1l2.5 2.5-2.5 2.5"></path><path d="M13.4 10.4H4.2M6.7 7.9l-2.5 2.5 2.5 2.5"></path></svg><span class="lbl">切换</span></button>
 </div>
 
 <!-- 族人搜索 -->
