@@ -203,6 +203,7 @@ $zp_data = [
 <script>window.ZP = <?= json_encode($zp_data, JSON_UNESCAPED_UNICODE) ?>;</script>
 <script>window.ZP_STARTUP = <?= json_encode($zp_startup, JSON_UNESCAPED_UNICODE) ?>;</script>
 <script src="<?= zp_asset('assets/js/splash.js') ?>"></script>
+<script src="<?= zp_asset('assets/js/capsule.js') ?>"></script>
 <script src="<?= zp_asset('assets/js/app.js') ?>"></script>
 </body>
 </html>

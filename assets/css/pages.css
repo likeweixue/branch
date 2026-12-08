@@ -18,6 +18,7 @@ body { padding-top: 54px; }
 .pg-hero-meta { display: flex; gap: 18px; margin-top: 14px; font-family: var(--mono); font-size: 11px; letter-spacing: .1em; color: var(--muted); }
 .pg-hero-meta b { color: var(--ink); font-size: 13px; }
 .pg-hero-act { position: absolute; right: 0; top: 10px; text-decoration: none; }
+.pg-hero-act.zp-btn { border-radius: 999px; padding: 7px 15px; font-size: 12.5px; letter-spacing: .04em; }
 
 /* —— 筛选 —— */
 .pg-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 20px 0 22px; }
@@ -37,6 +38,20 @@ body { padding-top: 54px; }
 .pg-sort { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; padding: 6px 12px;
   border: 1px solid var(--hair); border-radius: 20px; background: transparent; color: var(--muted); }
 .pg-sort:hover { color: var(--ink); border-color: var(--ink-soft); }
+
+/* —— 筛选：搜索 / 分类都收进可伸缩胶囊 —— */
+.pg-searchcap { flex: 0 0 auto; }
+.pg-searchcap > .pg-search { display: inline-block; cursor: text; max-width: none; min-width: 230px; flex: 0 0 auto; margin: 0; padding: 6px 12px;
+  border: 0; border-radius: 999px; background: #fff; color: var(--ink); font-size: 13px; outline: none;
+  box-shadow: inset 0 0 0 1px var(--hair); }
+.pg-searchcap.is-collapsed > .pg-search { display: none; }
+.pg-searchcap:not(.is-collapsed) > .pg-searchbtn { display: none; }
+.pg-searchcap > .pg-searchbtn.on { background: #fff; color: var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,.10); }
+.pg-chips.zp-capsule { flex: 0 1 auto; gap: 0; flex-wrap: nowrap; }
+.zp-capsule > .pg-chip, .zp-capsule > .pg-view { border: 0; background: transparent; color: var(--ink-soft);
+  font-family: var(--din); font-size: 12.5px; letter-spacing: .03em; padding: 6px 12px; border-radius: 999px; }
+.zp-capsule > .pg-chip:hover, .zp-capsule > .pg-view:hover { background: rgba(255,255,255,.72); color: var(--ink); }
+.zp-capsule > .pg-chip.on, .zp-capsule > .pg-view.on { background: #fff; color: var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,.10); }
 
 /* —— 语录卡片墙 —— */
 .q-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 18px; }

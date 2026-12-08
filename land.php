@@ -90,7 +90,7 @@ $zp_land = ['lands' => $js, 'isAdmin' => $isAdmin];
       <span><b><?= $activeCount ?></b> 块在册</span>
       <?php if ($withCoord): ?><span><b><?= $withCoord ?></b> 块已标点</span><?php endif; ?>
     </div>
-    <?php if ($isAdmin): ?><a class="zp-btn accent pg-hero-act" href="admin.php#land">＋ 录入地块</a><?php endif; ?>
+    <?php if ($isAdmin): ?><a class="zp-btn accent pg-hero-act" href="admin.php#land">录入</a><?php endif; ?>
   </header>
 
   <?php if (!$lands): ?>
@@ -103,7 +103,7 @@ $zp_land = ['lands' => $js, 'isAdmin' => $isAdmin];
   <?php else: ?>
   <?php $initView = (($_GET['view'] ?? '') === 'map') ? 'map' : 'list'; ?>
   <div class="pl-bar">
-    <div class="pl-tabs" id="plTabs">
+    <div class="pl-tabs zp-capsule is-collapsed" id="plTabs">
       <button type="button" data-view="list" class="<?= $initView === 'list' ? 'on' : '' ?>">地块</button>
       <button type="button" data-view="map" class="<?= $initView === 'map' ? 'on' : '' ?>">地图</button>
     </div>
@@ -191,6 +191,7 @@ $zp_land = ['lands' => $js, 'isAdmin' => $isAdmin];
 
 <script>window.ZP_LAND = <?= json_encode($zp_land, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
 <script src="<?= zp_asset('assets/js/nav.js') ?>"></script>
+<script src="<?= zp_asset('assets/js/capsule.js') ?>"></script>
 <script src="<?= zp_asset('assets/data/world-land.js') ?>"></script>
 <script src="<?= zp_asset('assets/js/zmap.js') ?>"></script>
 <script src="<?= zp_asset('assets/js/land.js') ?>"></script>

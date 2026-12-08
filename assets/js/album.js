@@ -402,8 +402,8 @@
 
   chips.forEach(function (c) {
     c.addEventListener('click', function () {
-      chips.forEach(function (x) { x.classList.remove('on'); });
-      c.classList.add('on');
+      chips.forEach(function (x) { x.classList.remove('sel'); });
+      c.classList.add('sel');
       activeYear = c.getAttribute('data-year') || '';
       applyFilter();
     });

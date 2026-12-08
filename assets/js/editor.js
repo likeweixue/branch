@@ -1736,20 +1736,6 @@
     }).catch(function () { toast('网络错误'); });
   });
 
-  /* 切换族谱图：点按钮弹出面板，选一张谱就跳到对应画布 */
-  var treeSwitch = document.getElementById('edTreeSwitch');
-  var treePop = document.getElementById('edTreePop');
-  if (treeSwitch && treePop) {
-    treeSwitch.addEventListener('click', function (e) {
-      e.stopPropagation();
-      treePop.hidden = !treePop.hidden;
-    });
-    document.addEventListener('click', function (e) {
-      if (!treePop.hidden && !treePop.contains(e.target) && e.target !== treeSwitch) treePop.hidden = true;
-    });
-    treePop.addEventListener('click', function (e) { e.stopPropagation(); });
-  }
-
   /* ------------------------------------------------------------------
    * 初始化
    * ------------------------------------------------------------------ */

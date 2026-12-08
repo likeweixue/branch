@@ -65,15 +65,18 @@ foreach ($quotes as $q) {
       <span>出自 <b><?= count($speakers) ?></b> 位长辈</span>
     </div>
     <?php if ($isAdmin): ?>
-      <a class="zp-btn accent pg-hero-act" href="admin.php#quotes">＋ 添加 / 管理语录</a>
+      <a class="zp-btn accent pg-hero-act" href="admin.php#quotes">管理</a>
     <?php endif; ?>
   </section>
 
   <?php if ($quotes): ?>
   <div class="pg-filter">
-    <input type="search" id="pgSearch" class="pg-search" placeholder="搜索语录内容、讲述人…" autocomplete="off">
-    <div class="pg-chips" id="pgChips">
-      <button class="pg-view" id="pgView" type="button" aria-pressed="false" title="切换卡片 / 列表">▤ 列表</button>
+    <div class="pg-searchcap zp-capsule is-collapsed" id="pgSearchCap">
+      <button type="button" class="pg-searchbtn on" id="pgSearchBtn">搜索</button>
+      <input type="search" id="pgSearch" class="pg-search" placeholder="搜索语录内容、讲述人…" autocomplete="off">
+    </div>
+    <div class="pg-chips zp-capsule is-collapsed" id="pgChips">
+      <button class="pg-view" id="pgView" type="button" aria-pressed="false" title="切换卡片 / 列表" data-capsule-keep>▤ 列表</button>
       <button class="pg-chip on" data-speaker="">全部 <?= count($quotes) ?></button>
       <?php foreach ($speakers as $name => $cnt): ?>
         <button class="pg-chip" data-speaker="<?= zp_h($name) ?>"><?= zp_h($name) ?> <?= $cnt ?></button>
@@ -120,6 +123,7 @@ foreach ($quotes as $q) {
 </main>
 
 <script src="<?= zp_asset('assets/js/nav.js') ?>"></script>
+<script src="<?= zp_asset('assets/js/capsule.js') ?>"></script>
 <script src="<?= zp_asset('assets/js/pages.js') ?>"></script>
 </body>
 </html>

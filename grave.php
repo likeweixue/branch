@@ -173,7 +173,7 @@ $zp_grave = [
       <span><b><?= $withGeo ?></b> 座已标点</span>
       <?php if ($earliest): ?><span>最早 <b><?= zp_h($earliest) ?></b> 年</span><?php endif; ?>
     </div>
-    <?php if ($isAdmin): ?><a class="zp-btn accent pg-hero-act" href="admin.php#grave">＋ 录入坟茔</a><?php endif; ?>
+    <?php if ($isAdmin): ?><a class="zp-btn accent pg-hero-act" href="admin.php#grave">录入</a><?php endif; ?>
   </header>
 
   <?php if (!$graves): ?>
@@ -186,8 +186,8 @@ $zp_grave = [
   <?php else: ?>
 
   <?php $initView = in_array(($_GET['view'] ?? ''), ['sky', 'map'], true) ? $_GET['view'] : ''; ?>  <div class="gv-bar">
-    <div class="gv-tabs" id="gvTabs">
-      <button type="button" data-view="sky">星空</button>
+    <div class="gv-tabs zp-capsule is-collapsed" id="gvTabs">
+      <button type="button" data-view="sky" class="on">星空</button>
       <button type="button" data-view="map">地图</button>
     </div>
     <span class="gv-bar-tip">点一下铺满整屏，按 ESC 退出</span>
@@ -282,6 +282,7 @@ $zp_grave = [
 
 <script>window.ZP_GRAVE = <?= json_encode($zp_grave, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
 <script src="<?= zp_asset('assets/js/nav.js') ?>"></script>
+<script src="<?= zp_asset('assets/js/capsule.js') ?>"></script>
 <script src="<?= zp_asset('assets/data/world-land.js') ?>"></script>
 <script src="<?= zp_asset('assets/js/zmap.js') ?>"></script>
 <script src="<?= zp_asset('assets/js/grave.js') ?>"></script>

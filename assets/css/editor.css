@@ -65,7 +65,7 @@
   border: 1px solid var(--hair); border-radius: 20px; padding: 2px 8px;
 }
 .ed-layout-state.is-custom { color: var(--accent); border-color: rgba(255,117,0,.4); background: rgba(255,117,0,.07); }
-.ed-actions { display: flex; gap: 6px; flex-wrap: nowrap; flex: 0 0 auto; }
+.ed-actions { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex: 0 0 auto; }
 .ed-actions .zp-btn { display: inline-flex; align-items: center; gap: 5px; }
 /* 编辑器里的按钮去掉方框，只留文字 / 图标 */
 .ed-body .zp-top .zp-btn,
@@ -100,10 +100,44 @@
   background: var(--accent); color: #fff; box-shadow: 0 1px 2px rgba(20,16,12,.14);
 }
 .ed-body .zp-top .zp-btn.icon-only:hover { background: #ef6c00; color: #fff; }
-/* 左文字 + 右胶囊开关 */
+/* 左胶囊开关 + 右文字 */
 .ed-toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; flex: 0 0 auto; }
 .ed-toggle-t { font-family: var(--din); font-size: 12.5px; letter-spacing: .03em; color: var(--ink-soft); white-space: nowrap; }
 .ed-toggle .ed-switch { flex: 0 0 auto; }
+
+/* 吸附 / 适应 / 自动排列：收进一条可伸缩胶囊，默认只露「吸附」 */
+.ed-tools .ed-switch-caps { height: 35px; padding: 3px; }
+.ed-tools .ed-switch-caps > .ed-toggle {
+  height: 29px; padding: 0 15px 0 12px; gap: 6px;
+  font-family: var(--din); font-size: 12.5px; color: var(--ink-soft);
+}
+.ed-tools .ed-switch-caps > .ed-toggle.on {
+  background: #fff; color: var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,.10);
+}
+/* 这条胶囊里的开关略小 3px，让白底上下留白和文字按钮一致 */
+.ed-tools .ed-switch-caps .ed-switch { width: 33px; height: 19px; }
+.ed-tools .ed-switch-caps .ed-switch-track::after { top: 3px; left: 3px; width: 13px; height: 13px; }
+.ed-tools .ed-switch-caps .ed-switch input:checked + .ed-switch-track::after { transform: translateX(14px); }
+
+
+/* 顶栏返回 / 退出：胶囊伸缩，默认只露「返回」 */
+.ed-body .zp-top .ed-top-caps { background: var(--accent); box-shadow: 0 1px 2px rgba(20,16,12,.14); }
+.ed-body .zp-top .ed-top-caps > * {
+  height: 22px; padding: 0 10px; background: transparent; color: #fff;
+  font-size: 12px; letter-spacing: .03em; gap: 5px; box-shadow: none;
+}
+.ed-body .zp-top .ed-top-caps > *:hover { background: rgba(255,255,255,.16); color: #fff; }
+.ed-body .zp-top .ed-top-caps > .on { background: #fff; color: var(--accent); box-shadow: none; }
+.ed-body .zp-top .ed-top-caps .ed-i { width: 14px; height: 14px; }
+
+/* 族谱切换：胶囊在工具栏最右，从右往左展开 */
+.ed-actions .ed-tree-caps { flex-direction: row-reverse; background: var(--accent); box-shadow: 0 1px 2px rgba(20,16,12,.12); }
+.ed-actions .ed-tree-caps > * {
+  height: 22px; padding: 0 10px; background: transparent; color: #fff;
+  font-size: 12px; letter-spacing: .03em; box-shadow: none;
+}
+.ed-actions .ed-tree-caps > *:hover { background: rgba(255,255,255,.16); color: #fff; }
+.ed-actions .ed-tree-caps > .on { background: #fff; color: var(--accent); box-shadow: none; }
 
 .ed-hint {
   position: fixed; left: 16px; right: 16px; bottom: 14px; z-index: 25;

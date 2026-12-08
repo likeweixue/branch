@@ -80,11 +80,13 @@ function zp_render_header($cur, $settings, $active = 'tree', $opt = []) {
   <div class="spacer"></div>
   <?= $extra ?>
   <?php if ($cur): ?>
-    <div class="zp-user"><span class="dot"></span><?= zp_h($cur['username']) ?><?= $isAdmin ? '（管理员）' : '' ?></div>
-    <button class="zp-btn ghost" id="zpLogout">退出</button>
-    <?php if ($isAdmin && !$hideAdminLink): ?>
-      <a class="zp-btn accent" href="admin.php">后台</a>
-    <?php endif; ?>
+    <div class="zp-capsule is-collapsed" id="zpUserMenu" title="账号与操作">
+      <div class="zp-user on"><span class="dot"></span><span class="uname"><?= zp_h($cur['username']) ?></span><?php if ($isAdmin): ?><span class="urole">（管理员）</span><?php endif; ?></div>
+      <button class="zp-btn ghost" id="zpLogout">退出</button>
+      <?php if ($isAdmin && !$hideAdminLink): ?>
+        <a class="zp-btn accent" href="admin.php">后台</a>
+      <?php endif; ?>
+    </div>
   <?php else: ?>
     <?php $hasUsers = count(zp_load_json(USERS_FILE, [])) > 0; ?>
     <?php $canReg = !$hasUsers || !array_key_exists('register_enabled', $settings) || !empty($settings['register_enabled']); ?>

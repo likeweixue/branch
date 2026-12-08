@@ -67,14 +67,17 @@ $earliestYear = $yearList ? min($yearList) : 0;
       <?php if ($earliestYear): ?><span>最早 <b><?= $earliestYear ?></b> 年</span><?php endif; ?>
     </div>
     <?php if ($isAdmin): ?>
-      <a class="zp-btn accent pg-hero-act" href="admin.php#history">＋ 记录一件大事</a>
+      <a class="zp-btn accent pg-hero-act" href="admin.php#history">记录</a>
     <?php endif; ?>
   </section>
 
   <?php if ($events): ?>
   <div class="pg-filter">
-    <input type="search" id="pgSearch" class="pg-search" placeholder="搜索事件标题、内容…" autocomplete="off">
-    <div class="pg-chips" id="pgChips">
+    <div class="pg-searchcap zp-capsule is-collapsed" id="pgSearchCap">
+      <button type="button" class="pg-searchbtn on" id="pgSearchBtn">搜索</button>
+      <input type="search" id="pgSearch" class="pg-search" placeholder="搜索事件标题、内容…" autocomplete="off">
+    </div>
+    <div class="pg-chips zp-capsule is-collapsed" id="pgChips">
       <button class="pg-chip on" data-cat="">全部 <?= count($events) ?></button>
       <?php foreach ($catsOrdered as $c => $n): ?>
         <button class="pg-chip" data-cat="<?= zp_h($c) ?>"><?= zp_h($c) ?> <?= $n ?></button>
@@ -129,6 +132,7 @@ $earliestYear = $yearList ? min($yearList) : 0;
 </main>
 
 <script src="<?= zp_asset('assets/js/nav.js') ?>"></script>
+<script src="<?= zp_asset('assets/js/capsule.js') ?>"></script>
 <script src="<?= zp_asset('assets/js/pages.js') ?>"></script>
 </body>
 </html>

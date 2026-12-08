@@ -253,7 +253,9 @@
     if (!box) return;
     var hidden = (STATE.settings && STATE.settings.nav_hidden) || [];
     box.innerHTML = NAV_ITEMS.map(function (it) {
-      return '<label><input type="checkbox" value="' + it[0] + '"' + (hidden.indexOf(it[0]) === -1 ? ' checked' : '') + '>' + it[1] + '</label>';
+      return '<label><span class="ad-switch sm"><input type="checkbox" value="' + it[0] + '"' +
+        (hidden.indexOf(it[0]) === -1 ? ' checked' : '') +
+        '><span class="ad-switch-track"></span></span>' + it[1] + '</label>';
     }).join('');
   }
   var setSave = document.getElementById('setSave');

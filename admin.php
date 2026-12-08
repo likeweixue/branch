@@ -149,6 +149,16 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   .ad-switch-track::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.28);transition:transform .18s;}
   .ad-switch input:checked + .ad-switch-track{background:var(--accent);}
   .ad-switch input:checked + .ad-switch-track::after{transform:translateX(16px);}
+  /* 菜单勾选：小号胶囊开关，高度与 12px 文字齐平 */
+  .ad-switch.sm{width:28px;height:16px;}
+  .ad-switch.sm .ad-switch-track::after{width:12px;height:12px;top:2px;left:2px;}
+  .ad-switch.sm input:checked + .ad-switch-track::after{transform:translateX(12px);}
+  /* 管理页搜索：默认只露「搜索」，点开展开输入框 */
+  .ad-searchcap{flex:0 0 auto;}
+  .ad-searchcap > .ad-search{display:inline-block;cursor:text;min-width:220px;max-width:none;flex:0 0 auto;padding:6px 12px;border:0;border-radius:999px;background:#fff;box-shadow:inset 0 0 0 1px var(--hair);}
+  .ad-searchcap.is-collapsed > .ad-search{display:none;}
+  .ad-searchcap:not(.is-collapsed) > .ad-searchbtn{display:none;}
+  .ad-searchcap > .ad-searchbtn.on{background:#fff;color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.10);}
   .ad-menus{display:flex;flex-direction:column;gap:8px;margin-top:10px;}
   .ad-menu-row{display:flex;align-items:center;gap:12px;padding:9px 12px;background:#fff;border:1px solid var(--hair-soft);font-size:13px;}
   .ad-menu-row .u{color:var(--muted);font-family:var(--mono);font-size:11px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
@@ -248,8 +258,10 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   </nav>
   <div class="spacer"></div>
   <a class="zp-btn accent solid" href="editor.php">分支</a>
-  <div class="zp-user"><span class="dot"></span><?= zp_h($cur['username']) ?>（管理员）</div>
-  <button class="zp-btn ghost" id="zpLogout">退出</button>
+  <div class="zp-capsule is-collapsed" id="zpUserMenu" title="账号与操作">
+    <div class="zp-user on"><span class="dot"></span><span class="uname"><?= zp_h($cur['username']) ?></span><span class="urole">（管理员）</span></div>
+    <button class="zp-btn ghost" id="zpLogout">退出</button>
+  </div>
 </header>
 
 <div class="ad-wrap">
@@ -273,7 +285,10 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   <section class="ad-panel on" id="tab-members">
     <h2>成员管理</h2>
     <div class="ad-row"><button class="zp-btn accent" id="adAddMember">添加</button>
-      <input type="search" id="mSearch" class="ad-search" placeholder="搜索成员姓名 / 字辈 / 亲属…">
+      <div class="ad-searchcap zp-capsule is-collapsed">
+        <button type="button" class="ad-searchbtn on">搜索</button>
+        <input type="search" id="mSearch" class="ad-search" placeholder="搜索成员姓名 / 字辈 / 亲属…">
+      </div>
       <span class="ad-muted">提示：父/母填其一即可；配偶可多选（红线）。删除成员会一并清理其亲属指向。</span></div>
     <div class="ad-form" id="adMemberForm" style="display:none">
       <input type="hidden" id="m_id">
@@ -471,7 +486,10 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   <section class="ad-panel" id="tab-users">
     <h2>用户管理</h2>
     <div class="ad-row"><button class="zp-btn accent" id="adAddUser">添加</button>
-      <input type="search" id="uSearch" class="ad-search" placeholder="搜索用户名 / 绑定成员…">
+      <div class="ad-searchcap zp-capsule is-collapsed">
+        <button type="button" class="ad-searchbtn on">搜索</button>
+        <input type="search" id="uSearch" class="ad-search" placeholder="搜索用户名 / 绑定成员…">
+      </div>
       <span class="ad-muted">管理员可创建用户并绑定对应家族成员；普通用户仅可登录浏览。</span></div>
     <div class="ad-form" id="adUserForm" style="display:none">
       <input type="hidden" id="u_id">
@@ -671,7 +689,12 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   <section class="ad-panel" id="tab-settings">
     <h2>设置</h2>
     <h2 style="margin-top:0;font-size:14px;color:var(--muted)">启动页</h2>
-    <div class="ad-row"><label>启用启动页</label><input type="checkbox" id="su_enabled" <?= !empty($settings['startup']['enabled'])?'checked':'' ?>></div>
+    <div class="ad-row"><label>启用启动页</label>
+      <label class="ad-switch" title="启用启动页">
+        <input type="checkbox" id="su_enabled" <?= !empty($settings['startup']['enabled'])?'checked':'' ?>>
+        <span class="ad-switch-track"></span>
+      </label>
+    </div>
     <div class="ad-row"><label>播放时机</label><select id="su_mode"><option value="first"<?= ($settings['startup']['mode']??'first')==='first'?' selected':'' ?>>首次访问</option><option value="always"<?= ($settings['startup']['mode']??'')==='always'?' selected':'' ?>>每次访问</option><option value="off"<?= ($settings['startup']['mode']??'')==='off'?' selected':'' ?>>关闭</option></select></div>
     <div class="ad-row"><label>主标题</label><input type="text" id="su_b1" value="<?= htmlspecialchars($settings['startup']['brand1'] ?? '宗谱') ?>"></div>
     <div class="ad-row"><label>副标题</label><input type="text" id="su_b2" value="<?= htmlspecialchars($settings['startup']['brand2'] ?? 'CLAN GENEALOGY') ?>"></div>
@@ -840,6 +863,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
 
 <script>window.ZP_ADMIN = <?= json_encode($zp_admin, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
 <script src="<?= zp_asset('assets/js/select.js') ?>"></script>
+<script src="<?= zp_asset('assets/js/capsule.js') ?>"></script>
 <script src="<?= zp_asset('assets/js/admin.js') ?>"></script>
 </body>
 </html>

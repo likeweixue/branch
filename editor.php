@@ -49,11 +49,6 @@ $ed = [
     'arrows'     => (object) ($settings['edge_arrows'] ?? []),
     'freeEdges'  => $settings['free_edges'] ?? [],
 ];
-// 切换按钮只显示族谱名首字（主谱 → 主，麻家 → 麻）
-$treeInitial = function_exists('mb_substr')
-    ? mb_substr($ed['treeName'], 0, 1, 'UTF-8')
-    : substr($ed['treeName'], 0, 1);
-
 /** 14px 描边图标（不用表情符号，保持简约） */
 function ed_icon($name) {
     $p = [
@@ -96,8 +91,10 @@ function ed_icon($name) {
     <a href="history.php">历史</a>
   </nav>
   <div class="spacer"></div>
-  <a class="zp-btn icon-only" href="admin.php" title="返回后台" aria-label="返回后台"><?= ed_icon('back') ?></a>
-  <button class="zp-btn ghost icon-only" id="edLogout" title="退出" aria-label="退出"><?= ed_icon('logout') ?></button>
+  <div class="zp-capsule is-collapsed ed-top-caps" id="edTopCaps">
+    <a class="on" href="admin.php" title="返回后台" aria-label="返回后台"><?= ed_icon('back') ?><span>返回</span></a>
+    <button class="zp-btn ghost" id="edLogout" title="退出" aria-label="退出"><?= ed_icon('logout') ?><span>退出</span></button>
+  </div>
 </header>
 
 <div class="ed-toolbar">
@@ -119,32 +116,35 @@ function ed_icon($name) {
         <button type="button" data-orient="vertical" title="长辈在上，一代一行"><?= ed_icon('row') ?>竖排</button>
       </div>
     </div>
-    <div class="ed-grp">
-      <span class="ed-grp-t">吸附</span>
-      <label class="ed-switch" title="对齐辅助线"><input type="checkbox" id="edSnap" checked><span class="ed-switch-track"></span></label>
+    <div class="zp-capsule is-collapsed ed-switch-caps" id="edSwitchCaps" title="画布辅助开关">
+      <label class="ed-toggle on" title="对齐辅助线" data-capsule-keep>
+        <span class="ed-toggle-t">吸附</span>
+        <span class="ed-switch"><input type="checkbox" id="edSnap" checked><span class="ed-switch-track"></span></span>
+      </label>
+      <label class="ed-toggle" title="适应屏幕：缩放画布让全谱刚好显示" data-capsule-keep>
+        <span class="ed-toggle-t">适应</span>
+        <span class="ed-switch"><input type="checkbox" id="edFit"><span class="ed-switch-track"></span></span>
+      </label>
+      <label class="ed-toggle" title="自动排列：打开后按辈分重排；关闭后自由摆放" data-capsule-keep>
+        <span class="ed-toggle-t">自动排列</span>
+        <span class="ed-switch"><input type="checkbox" id="edAuto" checked><span class="ed-switch-track"></span></span>
+      </label>
     </div>
   </div>
   <div class="ed-actions">
-    <label class="ed-toggle" title="适应屏幕：缩放画布让全谱刚好显示">
-      <span class="ed-toggle-t">适应</span>
-      <span class="ed-switch"><input type="checkbox" id="edFit"><span class="ed-switch-track"></span></span>
-    </label>
-    <label class="ed-toggle" title="自动排列：打开后按辈分重排；关闭后自由摆放">
-      <span class="ed-toggle-t">自动排列</span>
-      <span class="ed-switch"><input type="checkbox" id="edAuto" checked><span class="ed-switch-track"></span></span>
-    </label>
     <button class="zp-btn" id="edAddNode">添加</button>
     <button class="zp-btn accent" id="edSave">保存</button>
-    <button class="zp-btn" id="edTreeSwitch" title="切换族谱图：<?= htmlspecialchars($ed['treeName']) ?>"><?= htmlspecialchars($treeInitial) ?></button>
-  </div>
-</div>
-
-<div class="ed-tree-pop" id="edTreePop" hidden>
-  <div class="ed-tree-pop-h">切换族谱图</div>
-  <div class="ed-tree-pop-list">
-    <?php foreach ($ed['trees'] as $t): ?>
-      <a class="ed-tree-item<?= $t['slug'] === $treeId ? ' on' : '' ?>" href="editor.php?tree=<?= htmlspecialchars($t['slug']) ?>"><?= htmlspecialchars($t['name']) ?></a>
-    <?php endforeach; ?>
+    <?php
+      // 当前族谱放最前，配合 row-reverse 让胶囊从右往左展开
+      $treeItems = [];
+      foreach ($ed['trees'] as $t) { if ($t['slug'] === $treeId) $treeItems[] = $t; }
+      foreach ($ed['trees'] as $t) { if ($t['slug'] !== $treeId) $treeItems[] = $t; }
+    ?>
+    <div class="zp-capsule is-collapsed ed-tree-caps" id="edTreeCaps" title="切换族谱图">
+      <?php foreach ($treeItems as $t): ?>
+        <a class="<?= $t['slug'] === $treeId ? 'on' : '' ?>" href="editor.php?tree=<?= htmlspecialchars($t['slug']) ?>"><?= htmlspecialchars($t['name']) ?></a>
+      <?php endforeach; ?>
+    </div>
   </div>
 </div>
 
@@ -180,6 +180,7 @@ function ed_icon($name) {
 
 <script>window.ZP_ED = <?= json_encode($ed, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
 <script src="<?= zp_asset('assets/js/select.js') ?>"></script>
+<script src="<?= zp_asset('assets/js/capsule.js') ?>"></script>
 <script src="<?= zp_asset('assets/js/editor.js') ?>"></script>
 </body>
 </html>

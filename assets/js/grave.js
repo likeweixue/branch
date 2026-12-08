@@ -344,7 +344,8 @@
 
   function markTabs(v) {
     document.querySelectorAll('#gvTabs button').forEach(function (b) {
-      b.classList.toggle('on', b.getAttribute('data-view') === v);
+      // 关闭全屏后回到默认的「星空」项，胶囊收起时仍有可见内容
+      b.classList.toggle('on', v ? b.getAttribute('data-view') === v : b.getAttribute('data-view') === 'sky');
     });
     if (openTip) openTip.hidden = !!v;
   }

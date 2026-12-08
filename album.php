@@ -101,43 +101,23 @@ $zp_album = ['photos' => $jsPhotos, 'isAdmin' => $isAdmin];
   </noscript>
 </main>
 
-<!-- 左上：胶囊按钮，点开展开相册信息与筛选 -->
-<button class="al-tab" id="alTab" type="button" aria-controls="alHud" aria-expanded="false"<?= $photos ? '' : ' hidden' ?>>
-  <span class="al-tab-en">ALBUM</span>
-  <b>家族相册</b>
-  <span class="al-tab-n"><?= count($photos) ?></span>
-</button>
-
-<!-- 相册面板（默认收起） -->
-<section class="al-hud" id="alHud" hidden>
-  <div class="al-hud-en">FAMILY ALBUM</div>
-  <h1>家族相册</h1>
-  <div class="al-hud-meta">
-    <span><b><?= count($photos) ?></b> 张照片</span>
-    <?php if ($years): ?><span><b><?= count($years) ?></b> 个年代</span><?php endif; ?>
-    <span class="al-hud-pct" id="alPct" data-ref="100">100%</span>
-  </div>
+<!-- 左上：一条胶囊装下全部功能，默认只露「搜索」 -->
+<div class="al-caps zp-capsule is-collapsed" id="alCapsule"<?= $photos ? '' : ' hidden' ?>>
+  <button type="button" class="al-searchbtn on" id="alSearchBtn">搜索</button>
   <input type="search" class="al-search" id="alSearch" placeholder="搜索标题、地点、人物…" autocomplete="off">
   <div class="al-chips" id="alChips">
-    <button class="al-chip on" data-year="">全部 <?= count($photos) ?></button>
+    <button type="button" class="al-chip sel" data-year="">全部 <?= count($photos) ?></button>
     <?php foreach ($years as $y => $n): ?>
-      <button class="al-chip" data-year="<?= zp_h($y) ?>"><?= zp_h($y) ?> <?= $n ?></button>
+      <button type="button" class="al-chip" data-year="<?= zp_h($y) ?>"><?= zp_h($y) ?> <?= $n ?></button>
     <?php endforeach; ?>
   </div>
-
-  <!-- 缩放：并入相册面板 -->
-  <div class="al-zoom" id="alZoom">
-    <button id="alOut" title="缩小（-）">−</button>
-    <button id="alFit" title="适屏（0）">⤢</button>
-    <button id="alIn" title="放大（+）">+</button>
-  </div>
-</section>
+  <button id="alOut" title="缩小（-）" data-capsule-keep>−</button>
+  <button id="alFit" title="适屏（0）" data-capsule-keep>⤢</button>
+  <button id="alIn" title="放大（+）" data-capsule-keep>+</button>
+  <?php if ($isAdmin): ?><a class="al-manage" href="admin.php#album">管理</a><?php endif; ?>
+</div>
 
 <div class="al-hint" id="alHint"<?= $photos ? '' : ' hidden' ?>>滚轮缩放 · 拖拽平移 · 点击放大</div>
-
-<?php if ($isAdmin): ?>
-  <a class="al-admin" href="admin.php#album"<?= $photos ? '' : ' hidden' ?>>＋ 管理照片</a>
-<?php endif; ?>
 
 <!-- 灯箱 -->
 <div class="al-lb" id="alLb" hidden>
@@ -159,6 +139,7 @@ $zp_album = ['photos' => $jsPhotos, 'isAdmin' => $isAdmin];
 
 <script>window.ZP_ALBUM = <?= json_encode($zp_album, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
 <script src="<?= zp_asset('assets/js/nav.js') ?>"></script>
+<script src="<?= zp_asset('assets/js/capsule.js') ?>"></script>
 <script src="<?= zp_asset('assets/js/album.js') ?>"></script>
 </body>
 </html>

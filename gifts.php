@@ -48,15 +48,8 @@ foreach ($books as $b) { if ($b['id'] === $bookId) { $current = $b; break; } }
 <link rel="stylesheet" href="<?= zp_asset('assets/css/app.css') ?>">
 <link rel="stylesheet" href="<?= zp_asset('assets/css/pages.css') ?>">
 <style>
-  .gf-switch { display:flex; gap:8px; margin:22px 0 14px; }
-  .gf-switch a { font-family:var(--din); font-size:12px; letter-spacing:.06em; padding:7px 15px;
-    border:1px solid var(--hair); color:var(--ink-soft); text-decoration:none; }
-  .gf-switch a.on { background:var(--ink); border-color:var(--ink); color:#fff; }
-  .gf-books { display:flex; flex-wrap:wrap; gap:7px; margin:0 0 18px; }
-  .gf-books a { font-family:var(--din); font-size:12px; padding:6px 13px; border:1px solid var(--hair);
-    color:var(--ink-soft); text-decoration:none; }
-  .gf-books a:hover { border-color:var(--ink-soft); color:var(--ink); }
-  .gf-books a.on { background:var(--ink); border-color:var(--ink); color:#fff; }
+  .gf-switch { display:flex; width:fit-content; max-width:100%; margin:22px 0 14px; }
+  .gf-books { display:flex; width:fit-content; max-width:100%; margin:0 0 18px; }
   .gf-books a i { font-style:normal; font-family:var(--mono); font-size:10px; opacity:.6; margin-left:5px; }
   .gf-panel { border:1px solid var(--card-line); background:var(--card); overflow-x:auto; }
   .gf-panel-h { display:flex; align-items:center; gap:12px; padding:13px 16px; border-bottom:1px solid var(--hair); }
@@ -94,20 +87,20 @@ foreach ($books as $b) { if ($b['id'] === $bookId) { $current = $b; break; } }
       <span>当前礼簿 <b><?= count($entries) ?></b> 条</span>
     </div>
     <?php if ($isAdmin): ?>
-      <a class="zp-btn accent pg-hero-act" href="admin.php#gifts">＋ 管理礼簿</a>
+      <a class="zp-btn accent pg-hero-act" href="admin.php#gifts">管理</a>
     <?php endif; ?>
     <?php if (!$isAdmin): ?>
       <span class="pg-hero-act ad-muted" style="font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--muted)">只读</span>
     <?php endif; ?>
   </section>
 
-  <div class="gf-switch">
+  <div class="gf-switch zp-capsule is-collapsed">
     <a href="gifts.php?type=in" class="<?= $type === 'in' ? 'on' : '' ?>">收礼</a>
     <a href="gifts.php?type=out" class="<?= $type === 'out' ? 'on' : '' ?>">送礼</a>
   </div>
 
   <?php if ($books): ?>
-    <div class="gf-books">
+    <div class="gf-books zp-capsule is-collapsed">
       <?php foreach ($books as $b):
         $n = 0;
         foreach ($data['entries'] as $e) { if (($e['book_id'] ?? '') === $b['id']) $n++; }
@@ -154,5 +147,6 @@ foreach ($books as $b) { if ($b['id'] === $bookId) { $current = $b; break; } }
 </main>
 
 <script src="<?= zp_asset('assets/js/nav.js') ?>"></script>
+<script src="<?= zp_asset('assets/js/capsule.js') ?>"></script>
 </body>
 </html>
