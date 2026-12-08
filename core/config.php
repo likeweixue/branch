@@ -199,6 +199,21 @@ function zp_default_settings() {
         'trees' => [],            // 多族谱图：[{id,name,slug,enabled}]，每个族谱图单独画、单独显示
         'menus' => [],            // 自定义前台菜单：[{id,label,url,target}]
         'nav_hidden' => [],       // 前台顶栏隐藏的内置菜单 key
+        'nav_order' => [],        // 前台顶栏内置菜单顺序（key 数组）
+    ];
+}
+
+/** 顶部导航项 key => 显示名 */
+function zp_nav_items() {
+    return [
+        'tree'    => '族谱',
+        'quotes'  => '语录',
+        'album'   => '相册',
+        'history' => '历史',
+        'land'    => '土地',
+        'grave'   => '坟茔',
+        'gifts'   => '礼尚往来',
+        'submit'  => '续谱',
     ];
 }
 
@@ -217,7 +232,8 @@ function zp_trees($settings) {
         $id = preg_replace('/[^\w\-]/', '', (string) ($t['id'] ?? ''));
         if ($id === '') $id = 'tr' . ($i + 1);
         $slug = preg_replace('/[^\w\-]/', '', (string) ($t['slug'] ?? ''));
-        if ($slug === '') $slug = $id;
+        // 主谱用 id=main + 空 slug 表示，成员 tree_id 为空即属于主谱
+        if ($slug === '' && $id !== 'main') $slug = $id;
         $out[] = [
             'id'      => $id,
             'name'    => $name,
@@ -226,6 +242,14 @@ function zp_trees($settings) {
         ];
     }
     return $out;
+}
+
+/** 主谱（slug 为空）；没有配置主谱时返回 null */
+function zp_main_tree($settings) {
+    foreach (zp_trees($settings) as $t) {
+        if ($t['slug'] === '') return $t;
+    }
+    return null;
 }
 
 /** 按 slug 找族谱；找不到返回 null */

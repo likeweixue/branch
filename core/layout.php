@@ -22,18 +22,18 @@ function zp_first_char($s) {
     return substr($s, 0, 1);
 }
 
-/** 顶部导航项 key => 显示名 */
-function zp_nav_items() {
-    return [
-        'tree'    => '族谱',
-        'quotes'  => '语录',
-        'album'   => '相册',
-        'history' => '历史',
-        'land'    => '土地',
-        'grave'   => '坟茔',
-        'gifts'   => '礼尚往来',
-        'submit'  => '续谱',
-    ];
+/** 前台内置菜单顺序：沿用后台保存的顺序，新菜单自动追加 */
+function zp_nav_order($settings) {
+    $items = zp_nav_items();
+    $saved = is_array($settings['nav_order'] ?? null) ? $settings['nav_order'] : [];
+    $out = [];
+    foreach ($saved as $k) {
+        if (isset($items[$k]) && !in_array($k, $out, true)) $out[] = $k;
+    }
+    foreach (array_keys($items) as $k) {
+        if (!in_array($k, $out, true)) $out[] = $k;
+    }
+    return $out;
 }
 
 /**
@@ -64,13 +64,15 @@ function zp_render_header($cur, $settings, $active = 'tree', $opt = []) {
 <header class="zp-top">
   <a class="zp-brand" href="index.php" style="text-decoration:none;color:inherit"><b>宗谱</b><span><?= zp_h($sub) ?></span></a>
   <nav class="zp-nav">
-    <?php foreach (zp_nav_items() as $k => $label): ?>
+    <?php $navLabels = zp_nav_items(); ?>
+    <?php foreach (zp_nav_order($settings) as $k): $label = $navLabels[$k]; ?>
       <?php if (in_array($k, $hidden, true)) continue; ?>
       <?php if ($k === 'gifts' && !$isAdmin && empty($settings['gifts_public'])) continue; ?>
       <a href="<?= $k === 'tree' ? 'index.php' : zp_h($k . '.php') ?>"<?= $k === $active ? ' class="on"' : '' ?>><?= zp_h($label) ?></a>
     <?php endforeach; ?>
     <?php foreach ($trees as $t): if (empty($t['enabled'])) continue; ?>
-      <a href="index.php?tree=<?= zp_h($t['slug']) ?>"<?= $curTree === $t['slug'] ? ' class="on"' : '' ?>><?= zp_h($t['name']) ?></a>
+      <?php $treeHref = $t['slug'] === '' ? 'index.php' : 'index.php?tree=' . zp_h($t['slug']); ?>
+      <a href="<?= $treeHref ?>"<?= $curTree === $t['slug'] && ($t['slug'] !== '' || zp_main_tree($settings)) ? ' class="on"' : '' ?>><?= zp_h($t['name']) ?></a>
     <?php endforeach; ?>
     <?php foreach ($menus as $mn): if (empty($mn['label']) || empty($mn['url'])) continue; ?>
       <?php $blank = ($mn['target'] ?? '') === '_blank'; ?>

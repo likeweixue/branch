@@ -15,17 +15,33 @@ $settings = zp_load_json(SETTINGS_FILE, zp_default_settings());
 $has_users = count(zp_load_json(USERS_FILE, [])) > 0;
 $can_reg = !$has_users || !array_key_exists('register_enabled', $settings) || !empty($settings['register_enabled']);
 
-// 多族谱图：?tree=slug 只显示该谱成员；无参数显示主谱
+// 多族谱图：?tree=slug 只显示该谱成员；无参数优先主谱，没有主谱则落到第一张启用的谱
+$allTrees = zp_trees($settings);
 $treeSlug = preg_replace('/[^\w\-]/', '', (string) ($_GET['tree'] ?? ''));
-$curTree = $treeSlug === '' ? null : zp_tree_by_slug($settings, $treeSlug);
+$curTree = zp_tree_by_slug($settings, $treeSlug);
 if ($treeSlug !== '' && !$curTree) {
     header('Location: index.php');
     exit;
 }
+if ($curTree === null) {
+    foreach ($allTrees as $t) {
+        if (!empty($t['enabled'])) { $curTree = $t; $treeSlug = $t['slug']; break; }
+    }
+    // 没有主谱时，默认落到第一张启用的谱，并把 URL 补全，方便分享与高亮
+    if ($curTree && $curTree['slug'] !== '') {
+        header('Location: index.php?tree=' . rawurlencode($curTree['slug']));
+        exit;
+    }
+}
+$hasAnyTree = count($allTrees) > 0;
+$treeNav = [];
+foreach ($allTrees as $t) {
+    if (!empty($t['enabled']) || ($curTree && $t['slug'] === $curTree['slug'])) $treeNav[] = $t;
+}
 $treeId = $curTree ? $curTree['slug'] : '';
-$members = array_values(array_filter($members, function ($m) use ($treeId) {
+$members = $hasAnyTree ? array_values(array_filter($members, function ($m) use ($treeId) {
     return (string) ($m['tree_id'] ?? '') === $treeId;
-}));
+})) : [];
 $me = null;
 $cur = zp_current_user();
 if ($cur) { $me = $cur['member_id'] ?? null; }
@@ -152,15 +168,39 @@ $zp_data = [
 
 <!-- ============ 画布 ============ -->
 <div class="zp-stage" id="zpStage"></div>
-<div class="zp-empty" id="zpEmpty" style="display:none">尚无家族成员 · 请管理员在后台添加</div>
+<div class="zp-empty" id="zpEmpty" style="display:none">
+  <?php if (!$hasAnyTree): ?>
+    还没有族谱 · 请管理员先在后台创建
+    <a class="zp-empty-link" href="admin.php#trees">去族谱管理</a>
+  <?php else: ?>
+    尚无家族成员 · 请管理员在后台添加
+  <?php endif; ?>
+</div>
 
-<div class="zp-ctrl is-collapsed" id="zpCtrl">
-  <button type="button" id="zpSearch" class="on" title="搜索族人"><svg class="zp-i" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6"></circle><path d="M10.6 10.6 14 14"></path></svg><span class="lbl">搜索</span></button>
-  <button type="button" id="zpZoomIn" title="放大"><svg class="zp-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.6v8.8M3.6 8h8.8"></path></svg><span class="lbl">放大</span></button>
-  <button type="button" id="zpZoomOut" title="缩小"><svg class="zp-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.6 8h8.8"></path></svg><span class="lbl">缩小</span></button>
-  <button type="button" id="zpFit" title="整棵树塞进一屏"><svg class="zp-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.6H2.6V6M10 2.6h3.4V6M6 13.4H2.6V10M10 13.4h3.4V10"></path></svg><span class="lbl">全屏</span></button>
-  <button type="button" id="zpReset" title="重置缩放"><svg class="zp-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.7-3.7"></path><path d="M13.3 2.6v2.8h-2.8"></path></svg><span class="lbl">重置</span></button>
-  <button type="button" id="zpToggle" title="切到横排"><svg class="zp-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 5.6h9.2M9.3 3.1l2.5 2.5-2.5 2.5"></path><path d="M13.4 10.4H4.2M6.7 7.9l-2.5 2.5 2.5 2.5"></path></svg><span class="lbl">切换</span></button>
+<div class="zp-ctrl-stack">
+  <div class="zp-ctrl is-collapsed" id="zpCtrl">
+    <button type="button" id="zpSearch" class="on" title="搜索族人"><svg class="zp-i" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6"></circle><path d="M10.6 10.6 14 14"></path></svg><span class="lbl">搜索</span></button>
+    <button type="button" id="zpZoomIn" title="放大"><svg class="zp-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.6v8.8M3.6 8h8.8"></path></svg><span class="lbl">放大</span></button>
+    <button type="button" id="zpZoomOut" title="缩小"><svg class="zp-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.6 8h8.8"></path></svg><span class="lbl">缩小</span></button>
+    <button type="button" id="zpFit" title="整棵树塞进一屏"><svg class="zp-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.6H2.6V6M10 2.6h3.4V6M6 13.4H2.6V10M10 13.4h3.4V10"></path></svg><span class="lbl">全屏</span></button>
+    <button type="button" id="zpReset" title="重置缩放"><svg class="zp-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.7-3.7"></path><path d="M13.3 2.6v2.8h-2.8"></path></svg><span class="lbl">重置</span></button>
+    <button type="button" id="zpToggle" title="切到横排"><svg class="zp-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 5.6h9.2M9.3 3.1l2.5 2.5-2.5 2.5"></path><path d="M13.4 10.4H4.2M6.7 7.9l-2.5 2.5 2.5 2.5"></path></svg><span class="lbl">切换</span></button>
+  </div>
+  <?php if (!$hasAnyTree): ?>
+    <div class="zp-capsule zp-tree-caps" id="zpTreeCaps"><a class="on" href="admin.php#trees">创建族谱</a></div>
+  <?php elseif (count($treeNav) <= 1): ?>
+    <div class="zp-capsule zp-tree-caps" id="zpTreeCaps">
+      <?php foreach ($treeNav as $t): ?>
+        <a class="on" href="<?= $t['slug'] === '' ? 'index.php' : 'index.php?tree=' . zp_h($t['slug']) ?>"><?= zp_h($t['name']) ?></a>
+      <?php endforeach; ?>
+    </div>
+  <?php else: ?>
+    <div class="zp-capsule is-collapsed zp-tree-caps" id="zpTreeCaps">
+      <?php foreach ($treeNav as $t): ?>
+        <a class="<?= $t['slug'] === $treeId ? 'on' : '' ?>" href="<?= $t['slug'] === '' ? 'index.php' : 'index.php?tree=' . zp_h($t['slug']) ?>"><?= zp_h($t['name']) ?></a>
+      <?php endforeach; ?>
+    </div>
+  <?php endif; ?>
 </div>
 
 <!-- 族人搜索 -->

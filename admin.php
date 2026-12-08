@@ -26,6 +26,9 @@ $lands_local = zp_load_json(LANDS_FILE, []);
 $graves_local = zp_load_json(GRAVES_FILE, []);
 $line_types = zp_line_types($settings);
 $subs_local = zp_subs_load();
+$all_trees = zp_trees($settings);
+$main_tree = zp_main_tree($settings);
+$has_trees = count($all_trees) > 0;
 $zp_admin = [
     'members' => $members, 'settings' => $settings, 'quotes' => $quotes_local, 'events' => $events_local,
     'photos' => $photos_local, 'lands' => $lands_local, 'graves' => $graves_local, 'line_types' => $line_types,
@@ -164,6 +167,10 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   .ad-menu-row .u{color:var(--muted);font-family:var(--mono);font-size:11px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .ad-chk{display:flex;flex-wrap:wrap;gap:8px 14px;max-height:168px;overflow:auto;padding:2px;}
   .ad-chk label{display:flex;align-items:center;gap:5px;font-weight:400;font-size:12px;color:var(--ink);white-space:nowrap;}
+  #navMenuList label{cursor:grab;padding:3px 2px;border-radius:6px;transition:background .15s,opacity .15s;}
+  #navMenuList label:active{cursor:grabbing;}
+  #navMenuList label.dragging{opacity:.35;background:rgba(255,117,0,.08);}
+  #navMenuList label.drag-over{background:rgba(255,117,0,.16);box-shadow:inset 0 0 0 1px rgba(255,117,0,.35);}
   .ad-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;}
   .ad-row label{font-size:12px;font-weight:600;color:var(--ink-soft);min-width:84px;}
   .ad-row input[type=text],.ad-row select,.ad-row textarea{flex:1;font:inherit;font-size:13px;padding:8px 11px;border:1px solid var(--hair);border-radius:8px;background:#fff;color:var(--ink);outline:none;min-width:160px;}
@@ -172,6 +179,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   .ad-search:focus{border-color:var(--accent);}
   #geFilter{border-radius:0;}
   .ad-empty td{color:var(--muted);font-size:12.5px;padding:18px 10px;}
+  .ad-note{margin:0 0 14px;padding:10px 12px;border-left:2px solid var(--accent);background:rgba(255,117,0,.07);color:var(--ink-soft);font-size:12.5px;line-height:1.7;}
   .ad-color{display:flex;align-items:center;gap:10px;}
   .ad-color input[type=color]{width:46px;height:32px;border:0;border-radius:6px;background:none;padding:0;}
   .ad-muted{color:var(--muted);font-size:12px;font-family:var(--mono);letter-spacing:.04em;}
@@ -257,7 +265,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
     <a href="submit.php">续谱</a>
   </nav>
   <div class="spacer"></div>
-  <a class="zp-btn accent solid" href="editor.php">分支</a>
+  <a class="zp-btn accent solid" href="<?= $has_trees ? 'editor.php' : 'admin.php#trees' ?>">分支</a>
   <div class="zp-capsule is-collapsed" id="zpUserMenu" title="账号与操作">
     <div class="zp-user on"><span class="dot"></span><span class="uname"><?= zp_h($cur['username']) ?></span><span class="urole">（管理员）</span></div>
     <button class="zp-btn ghost" id="zpLogout">退出</button>
@@ -295,7 +303,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
       <div><label>姓名 *</label><input id="m_name" type="text" placeholder="如 刘永生"></div>
       <div><label>字辈（可输入，也可从下拉选）</label><input id="m_zibei" type="text" list="zbList" maxlength="4" placeholder="如 永"><datalist id="zbList"><?php foreach (($settings['zi_bei'] ?? []) as $z): ?><option value="<?= htmlspecialchars($z) ?>"><?php endforeach; ?></datalist></div>
       <div><label>性别</label><select id="m_gender"><option value="male">男</option><option value="female">女</option></select></div>
-      <div><label>所属族谱</label><select id="m_tree"><option value="">主谱</option><?php foreach (zp_trees($settings) as $t): ?><option value="<?= htmlspecialchars($t['slug']) ?>"><?= htmlspecialchars($t['name']) ?></option><?php endforeach; ?></select></div>
+      <div><label>所属族谱</label><select id="m_tree"><?php if ($main_tree): ?><option value=""><?= htmlspecialchars($main_tree['name']) ?></option><?php endif; ?><?php foreach ($all_trees as $t): if ($t['slug'] === '') continue; ?><option value="<?= htmlspecialchars($t['slug']) ?>"><?= htmlspecialchars($t['name']) ?></option><?php endforeach; ?><?php if (!$has_trees): ?><option value="">请先创建族谱</option><?php endif; ?></select></div>
       <div><label>出生日期</label><input id="m_birth" type="text" placeholder="YYYY-MM-DD"></div>
       <div><label>逝世日期（健在留空）</label><input id="m_death" type="text" placeholder="YYYY-MM-DD"></div>
       <div><label>父亲</label><select id="m_father"><?= zp_opt($members, '', true) ?></select></div>
@@ -710,7 +718,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
     </div>
 
     <h2 style="margin-top:26px">前台菜单</h2>
-    <p class="ad-muted">勾选要显示在前台顶栏的页面；「族谱管理」里启用的族谱图与下面自定义的菜单会追加在后面。</p>
+    <p class="ad-muted">勾选要显示在前台顶栏的页面，拖动可调整左右顺序；「族谱管理」里启用的族谱图与下面自定义的菜单会追加在后面。</p>
     <div class="ad-chk" id="navMenuList"></div>
 
     <h2 style="margin-top:24px;font-size:14px;color:var(--muted)">自定义菜单</h2>
@@ -738,6 +746,9 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
       <button class="zp-btn accent" id="adAddTree">新建</button>
       <span class="ad-muted">每张族谱图单独画、单独显示。比如「麻家」谱只显示麻家成员，「刘家」谱只显示刘家成员，互不干扰；主谱放公共成员。</span>
     </div>
+    <?php if (!$has_trees): ?>
+      <div class="ad-note">还没有族谱。请先点「新建」创建一张族谱，才能进入画布绘制。</div>
+    <?php endif; ?>
     <div class="ad-form" id="treeForm" style="display:none">
       <input type="hidden" id="tr_id">
       <div><label>族谱名称 *</label><input id="tr_name" type="text" placeholder="如 麻家"></div>

@@ -432,6 +432,16 @@ switch ($action) {
         if (isset($in['register_enabled'])) {
             $settings['register_enabled'] = !empty($in['register_enabled']);
         }
+        // 前台内置菜单顺序
+        if (isset($in['nav_order']) && is_array($in['nav_order'])) {
+            $valid = array_keys(zp_nav_items());
+            $order = [];
+            foreach ($in['nav_order'] as $k) {
+                $k = (string) $k;
+                if (in_array($k, $valid, true) && !in_array($k, $order, true)) $order[] = $k;
+            }
+            $settings['nav_order'] = $order;
+        }
         // 多族谱图：名称 + URL 标识（slug），数据按 tree_id 分开
         if (isset($in['trees']) && is_array($in['trees'])) {
             $trees = [];
@@ -443,7 +453,13 @@ switch ($action) {
                 $id = preg_replace('/[^\w\-]/', '', (string) ($t['id'] ?? ''));
                 if ($id === '') $id = 'tr' . ($i + 1);
                 $slug = preg_replace('/[^\w\-]/', '', (string) ($t['slug'] ?? ''));
-                if ($slug === '') $slug = $id;
+                $isMain = ($id === 'main');
+                if ($slug === '' && !$isMain) $slug = $id;
+                // 主谱只能有一个（slug 为空）
+                if ($isMain) {
+                    if (isset($usedSlug[''])) continue;
+                    $slug = '';
+                }
                 // 保证 slug 唯一
                 $base = $slug; $n = 2;
                 while (isset($usedSlug[$slug])) { $slug = $base . $n; $n++; }

@@ -53,11 +53,18 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function byId(id) { return STATE.members.find(function (m) { return m.id === id; }); }
   function nameOf(id) { var m = byId(id); return m ? m.name : '—'; }
+  function defaultTreeValue() {
+    var s = document.getElementById('m_tree');
+    return s && s.options.length ? s.options[0].value : '';
+  }
   function treeName(slug) {
-    if (!slug) return '主谱';
     var ts = (STATE.settings && STATE.settings.trees) || [];
+    if (!slug) {
+      var m = ts.filter(function (x) { return x.slug === '' || x.id === 'main'; })[0];
+      return m ? m.name : '主谱';
+    }
     var t = ts.filter(function (x) { return x.slug === slug || x.id === slug; })[0];
-    return t ? t.name : '主谱';
+    return t ? t.name : '—';
   }
 
   /* ---------- 通用：图片预览（头像 / 相册链接） ---------- */
@@ -181,7 +188,7 @@
       document.getElementById('m_name').value = m.name || '';
       document.getElementById('m_zibei').value = m.zi_bei || '';
       document.getElementById('m_gender').value = m.gender || 'male';
-      document.getElementById('m_tree').value = m.tree_id || '';
+      document.getElementById('m_tree').value = m.tree_id || defaultTreeValue();
       document.getElementById('m_birth').value = m.birth || '';
       document.getElementById('m_death').value = m.death || '';
       document.getElementById('m_father').value = m.father_id || '';
@@ -196,7 +203,7 @@
       document.getElementById('m_id').value = '';
       ['m_name','m_zibei','m_birth','m_death','m_bio','m_avatar'].forEach(function (k) { document.getElementById(k).value = ''; });
       document.getElementById('m_gender').value = 'male';
-      document.getElementById('m_tree').value = '';
+      document.getElementById('m_tree').value = defaultTreeValue();
       document.getElementById('m_father').value = '';
       document.getElementById('m_mother').value = '';
       document.getElementById('m_order').value = 1;
@@ -248,23 +255,69 @@
     ['tree', '族谱'], ['quotes', '语录'], ['album', '相册'], ['history', '历史'],
     ['land', '土地'], ['grave', '坟茔'], ['gifts', '礼尚往来'], ['submit', '续谱']
   ];
+  function navOrder() {
+    var all = NAV_ITEMS.map(function (it) { return it[0]; });
+    var saved = (STATE.settings && STATE.settings.nav_order) || [];
+    var out = [];
+    (Array.isArray(saved) ? saved : []).forEach(function (k) {
+      if (all.indexOf(k) !== -1 && out.indexOf(k) === -1) out.push(k);
+    });
+    all.forEach(function (k) { if (out.indexOf(k) === -1) out.push(k); });
+    return out;
+  }
+  function bindNavDrag(box) {
+    var dragEl = null;
+    box.querySelectorAll('label').forEach(function (l) {
+      l.addEventListener('dragstart', function (e) {
+        dragEl = l;
+        l.classList.add('dragging');
+        if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', l.dataset.key || ''); }
+      });
+      l.addEventListener('dragend', function () {
+        l.classList.remove('dragging');
+        box.querySelectorAll('.drag-over').forEach(function (x) { x.classList.remove('drag-over'); });
+        dragEl = null;
+      });
+      l.addEventListener('dragover', function (e) {
+        if (!dragEl || dragEl === l) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        box.querySelectorAll('.drag-over').forEach(function (x) { if (x !== l) x.classList.remove('drag-over'); });
+        l.classList.add('drag-over');
+      });
+      l.addEventListener('dragleave', function () { l.classList.remove('drag-over'); });
+      l.addEventListener('drop', function (e) {
+        if (!dragEl || dragEl === l) return;
+        e.preventDefault();
+        var r = l.getBoundingClientRect();
+        var after = (e.clientX - r.left) > r.width / 2;
+        if (after) l.after(dragEl); else l.before(dragEl);
+        l.classList.remove('drag-over');
+      });
+    });
+  }
   function renderNavMenu() {
     var box = document.getElementById('navMenuList');
     if (!box) return;
     var hidden = (STATE.settings && STATE.settings.nav_hidden) || [];
-    box.innerHTML = NAV_ITEMS.map(function (it) {
-      return '<label><span class="ad-switch sm"><input type="checkbox" value="' + it[0] + '"' +
-        (hidden.indexOf(it[0]) === -1 ? ' checked' : '') +
-        '><span class="ad-switch-track"></span></span>' + it[1] + '</label>';
+    var map = {};
+    NAV_ITEMS.forEach(function (it) { map[it[0]] = it[1]; });
+    box.innerHTML = navOrder().map(function (k) {
+      return '<label draggable="true" data-key="' + k + '"><span class="ad-switch sm"><input type="checkbox" value="' + k + '"' +
+        (hidden.indexOf(k) === -1 ? ' checked' : '') +
+        '><span class="ad-switch-track"></span></span>' + map[k] + '</label>';
     }).join('');
+    bindNavDrag(box);
   }
   var setSave = document.getElementById('setSave');
   if (setSave) setSave.addEventListener('click', function () {
     var hidden = [];
     document.querySelectorAll('#navMenuList input[type=checkbox]').forEach(function (c) { if (!c.checked) hidden.push(c.value); });
     var regEl = document.getElementById('reg_enabled');
+    var nav_order = Array.prototype.map.call(document.querySelectorAll('#navMenuList label'), function (l) { return l.dataset.key; });
     var data = {
       nav_hidden: hidden,
+      nav_order: nav_order,
       register_enabled: regEl ? regEl.checked : true,
       startup: {
         enabled: document.getElementById('su_enabled').checked,
@@ -288,19 +341,21 @@
     if (!tb) return;
     tb.innerHTML = '';
     trees().forEach(function (t) {
-      var slug = t.slug || t.id;
+      var slug = (t.slug === '' || t.id === 'main') ? '' : (t.slug || t.id);
+      var editorHref = slug === '' ? 'editor.php' : 'editor.php?tree=' + encodeURIComponent(slug);
+      var frontHref = slug === '' ? 'index.php' : 'index.php?tree=' + encodeURIComponent(slug);
       var tr = document.createElement('tr');
       tr.innerHTML = '<td>' + esc(t.name) + '</td>' +
-        '<td class="ad-muted">' + esc(slug) + '</td>' +
+        '<td class="ad-muted">' + (slug === '' ? '主谱' : esc(slug)) + '</td>' +
         '<td class="ad-muted">' + treeCount(slug) + '</td>' +
         '<td>' + (t.enabled ? '是' : '否') + '</td>' +
-        '<td><a class="ad-act" href="editor.php?tree=' + encodeURIComponent(slug) + '">画布</a>' +
-        '<a class="ad-act" href="index.php?tree=' + encodeURIComponent(slug) + '" target="_blank">前台</a>' +
+        '<td><a class="ad-act" href="' + editorHref + '">画布</a>' +
+        '<a class="ad-act" href="' + frontHref + '" target="_blank">前台</a>' +
         '<span class="ad-act" data-tredit="' + esc(t.id) + '">编辑</span>' +
         '<span class="ad-act del" data-trdel="' + esc(t.id) + '">删除</span></td>';
       tb.appendChild(tr);
     });
-    if (!trees().length) tb.innerHTML = '<tr class="ad-empty"><td colspan="5">还没有族谱图，点上方「新建族谱图」添加。</td></tr>';
+    if (!trees().length) tb.innerHTML = '<tr class="ad-empty"><td colspan="5">还没有族谱，点上方「新建」创建一张。</td></tr>';
     tb.querySelectorAll('[data-tredit]').forEach(function (e) { e.addEventListener('click', function () { openTree(e.dataset.tredit); }); });
     tb.querySelectorAll('[data-trdel]').forEach(function (e) {
       e.addEventListener('click', function () {

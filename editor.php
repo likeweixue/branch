@@ -15,12 +15,23 @@ if (!zp_is_admin()) {
     exit;
 }
 $settings = zp_load_json(SETTINGS_FILE, zp_default_settings());
+$allTrees = zp_trees($settings);
+if (!count($allTrees)) {
+    // 还没有任何族谱：先去后台建一张，才能进入画布
+    header('Location: admin.php#trees');
+    exit;
+}
 // 多族谱图：只加载当前谱的成员，各谱分别绘制、互不干扰
 $treeSlug = preg_replace('/[^\w\-]/', '', (string) ($_GET['tree'] ?? ''));
-$curTree = $treeSlug === '' ? null : zp_tree_by_slug($settings, $treeSlug);
+$curTree = zp_tree_by_slug($settings, $treeSlug);
 if ($treeSlug !== '' && !$curTree) {
     header('Location: editor.php');
     exit;
+}
+if ($curTree === null) {
+    foreach ($allTrees as $t) {
+        if (!empty($t['enabled'])) { $curTree = $t; $treeSlug = $t['slug']; break; }
+    }
 }
 $treeId = $curTree ? $curTree['slug'] : '';
 $allMembers = zp_load_json(MEMBERS_FILE, []);
@@ -32,7 +43,6 @@ $maxSeq = 0;
 foreach ($allMembers as $m) {
     if (preg_match('/^m(\d+)$/', (string) ($m['id'] ?? ''), $mm)) $maxSeq = max($maxSeq, (int) $mm[1]);
 }
-$allTrees = zp_trees($settings);
 $u = zp_current_user();
 $me = $u['member_id'] ?? null;
 $ed = [
@@ -42,7 +52,7 @@ $ed = [
     'tree'       => $treeId,
     'nextSeq'    => $maxSeq,
     'treeName'   => $curTree ? $curTree['name'] : '主谱',
-    'trees'      => array_merge([['id' => '', 'name' => '主谱', 'slug' => '', 'enabled' => true]], $allTrees),
+    'trees'      => $allTrees,
     'layout'     => $settings['layout'] ?? 'horizontal',
     'layoutMode' => zp_layout_mode($settings),
     'styles'     => (object) ($settings['edge_styles'] ?? []),
