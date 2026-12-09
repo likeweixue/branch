@@ -14,11 +14,11 @@
   var me = STATE.me || null;
   var lines = settings.lines || {};
 
-  var PARENT_COLOR = lines.parent || '#cfd3d8';
+  var PARENT_COLOR = lines.parent || '#1f1f1f';
   var MARRIAGE_COLOR = lines.marriage || '#e5484d';
   var FREE_COLOR = '#7a5af8';
 
-  var PRESETS = ['#cfd3d8', '#e5484d', '#7a5af8', '#1f78d1', '#c99a2e', '#2f9e63', '#2c2a26'];
+  var PRESETS = ['#1f1f1f', '#e5484d', '#7a5af8', '#1f78d1', '#c99a2e', '#2f9e63', '#2c2a26'];
 
   var byId = {};
   members.forEach(function (m) { byId[m.id] = m; });
@@ -286,6 +286,15 @@
   function freeKey(id) { return 'free:' + id; }
 
   function styleOf(key) { return styles[key] || {}; }
+  /** 取连线实际颜色：旧数据里的默认灰 #cfd3d8 视为未设置，父子线回到黑色 */
+  function edgeColor(key) {
+    var c = styleOf(key).c;
+    if (c && String(c).toLowerCase() === '#cfd3d8') c = '';
+    if (c) return c;
+    if (String(key).indexOf('free:') === 0) return FREE_COLOR;
+    if (String(key).indexOf('marriage:') === 0) return MARRIAGE_COLOR;
+    return PARENT_COLOR;
+  }
   function setStyle(key, color, arrow, dash) {
     var o = styles[key] || {};
     if (color) o.c = color; else delete o.c;
@@ -297,7 +306,7 @@
   }
 
   function markerId(color, at) {
-    var c = String(color || '#cfd3d8').replace(/[^0-9a-z]/gi, '');
+    var c = String(color || '#1f1f1f').replace(/[^0-9a-z]/gi, '');
     var id = 'ed-ar-' + c + '-' + at;
     if (!markerCache[id]) {
       markerCache[id] = true;
@@ -417,7 +426,9 @@
 
   function colorOf(e) {
     var st = styleOf(e.key);
-    if (st.c) return st.c;
+    var c = st.c;
+    if (c && String(c).toLowerCase() === '#cfd3d8') c = '';
+    if (c) return c;
     if (e.type === 'free') return FREE_COLOR;
     if (e.type === 'marriage') return MARRIAGE_COLOR;
     var m = get(e.to);
@@ -920,7 +931,7 @@
         '" data-c="' + c + '" style="--c:' + c + '" title="' + c + '"></button>';
     }).join('');
     return '<div class="ed-swrow">' + h +
-      '<label class="ed-sw ed-sw-custom" title="自定义颜色"><input type="color" value="' + (current || '#cfd3d8') + '" data-role="pick"></label></div>';
+      '<label class="ed-sw ed-sw-custom" title="自定义颜色"><input type="color" value="' + (current || '#1f1f1f') + '" data-role="pick"></label></div>';
   }
 
   /** 子女实际画线的那位父/母（有父走父，否则走母） */
@@ -935,7 +946,7 @@
       return '<div class="ed-rel"><b>' + k + '</b><button type="button" class="ed-none" data-act="newline" title="新建一条关系线">未设置</button></div>';
     }
     var dot = edgeKeyVal
-      ? '<button type="button" class="ed-dot" data-act="edge" data-key="' + esc(edgeKeyVal) + '" style="--c:' + esc(styleOf(edgeKeyVal).c || '#cfd3d8') + '" title="设置这根线"></button>'
+      ? '<button type="button" class="ed-dot" data-act="edge" data-key="' + esc(edgeKeyVal) + '" style="--c:' + esc(edgeColor(edgeKeyVal)) + '" title="设置这根线"></button>'
       : '<span class="ed-dot is-off"></span>';
     var rm = unsetKind
       ? '<button type="button" class="ed-ico" data-act="unset" data-kind="' + unsetKind + '" data-node="' + esc(unsetNode) + '" title="断开">' +
@@ -1034,7 +1045,7 @@
   function renderEdgePanel(key) {
     var info = edgeTitle(key);
     var st = styleOf(key);
-    var cur = st.c || (key.indexOf('free:') === 0 ? FREE_COLOR : (key.indexOf('marriage:') === 0 ? MARRIAGE_COLOR : PARENT_COLOR));
+    var cur = edgeColor(key);
     var curA = st.a || '';
     var curD = st.d || (key.indexOf('free:') === 0 ? 'dash' : 'solid');
     var aName = (get(info.from) || {}).name || '前者';
@@ -1427,7 +1438,7 @@
       }).join('') +
       '<option value="free">自定义线（只画线，不写入亲属关系）</option>';
 
-    var picked = { color: PRESETS[0], arrow: '' };
+    var picked = { color: PARENT_COLOR, arrow: '' };
 
     openModal({
       title: '新建连线',
@@ -1493,26 +1504,28 @@
       }
     });
 
-    /* 选了后台自定义的连线类型（如「兄弟」）时，颜色自动跟着该类型走 */
+    /* 关系变化时，颜色跟着关系类型走：父母黑、夫妻红、自定义线紫 */
     var relSel = document.getElementById('nl_rel');
     if (relSel) {
       relSel.addEventListener('change', function () {
         var v = relSel.value || '';
-        var t = null;
-        if (v.indexOf('lt:') === 0) {
+        var color = PARENT_COLOR;
+        if (v === 'spouse') color = MARRIAGE_COLOR;
+        else if (v === 'free') color = FREE_COLOR;
+        else if (v.indexOf('lt:') === 0) {
           var lid = v.slice(3);
-          t = (settings.line_types || []).filter(function (x) { return x.id === lid; })[0];
+          var t = (settings.line_types || []).filter(function (x) { return x.id === lid; })[0];
+          if (t && t.color) color = t.color;
         }
-        if (!t || !t.color) return;
-        picked.color = t.color;
+        picked.color = color;
         var row = document.getElementById('nl_colors');
         if (row) {
           [].forEach.call(row.querySelectorAll('.ed-sw[data-c]'), function (x) {
-            x.classList.toggle('on', String(x.getAttribute('data-c')).toLowerCase() === String(t.color).toLowerCase());
+            x.classList.toggle('on', String(x.getAttribute('data-c')).toLowerCase() === String(color).toLowerCase());
           });
         }
         var ci = document.getElementById('nl_color');
-        if (ci) ci.value = t.color;
+        if (ci) ci.value = color;
       });
     }
   }

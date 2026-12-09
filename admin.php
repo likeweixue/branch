@@ -254,6 +254,20 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   .ad-diff-old{color:var(--muted);}
   .ad-diff-new{color:var(--ink);font-weight:600;}
   .ad-sub-act{display:flex;gap:10px;margin-top:12px;}
+  /* 关于 */
+  .ad-about{width:100%;border:1px solid var(--hair);background:#fff;padding:26px 28px;}
+  .ad-about-head{display:flex;align-items:center;gap:14px;margin-bottom:14px;}
+  .ad-about-logo{width:46px;height:46px;border-radius:12px;background:var(--accent);color:#fff;
+    font-family:var(--din);font-weight:700;font-size:22px;display:flex;align-items:center;justify-content:center;}
+  .ad-about-head h3{margin:0;font-size:18px;font-family:var(--din);letter-spacing:.03em;}
+  .ad-about-head p{margin:3px 0 0;color:var(--muted);font-size:12px;letter-spacing:.06em;}
+  .ad-about-intro{margin:0;font-size:13px;line-height:1.9;color:var(--ink-soft);}
+  .ad-about-list{margin:18px 0 0;display:flex;flex-direction:column;gap:10px;}
+  .ad-about-list > div{display:flex;gap:16px;padding-top:10px;border-top:1px solid var(--hair-soft);font-size:13px;line-height:1.7;}
+  .ad-about-list dt{flex:0 0 84px;color:var(--muted);}
+  .ad-about-list dd{margin:0;color:var(--ink);min-width:0;word-break:break-all;}
+  .ad-about-list a{color:var(--accent);text-decoration:none;}
+  .ad-about-list a:hover{text-decoration:underline;}
   /* 头像 / 图片链接 */
   .ad-ava-row{display:flex;gap:14px;align-items:flex-start;}
   .ad-ava-prev{width:74px;height:74px;flex:0 0 74px;border-radius:10px;overflow:hidden;background:var(--bg-2);
@@ -347,6 +361,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
 <div class="ad-wrap">
   <div class="ad-nav">
     <button data-tab="members" class="on">成员管理</button>
+    <button data-tab="trees">族谱管理</button>
     <button data-tab="zb">字辈与排列</button>
     <button data-tab="chronicle">族史</button>
     <button data-tab="lines">连线类型</button>
@@ -359,7 +374,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
     <button data-tab="grave">坟茔管理</button>
     <button data-tab="review">续谱审核<?php $pend = zp_subs_pending_count($subs_local); ?><?php if ($pend > 0): ?> <span class="ad-badge"><?= $pend ?></span><?php endif; ?></button>
     <button data-tab="settings">设置</button>
-    <button data-tab="trees">族谱管理</button>
+    <button data-tab="about">关于</button>
   </div>
 
   <!-- 成员管理 -->
@@ -1100,6 +1115,29 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
         </tbody>
       </table>
     <?php endif; ?>
+  </section>
+
+  <!-- 关于 -->
+  <section class="ad-panel" id="tab-about">
+    <h2>关于</h2>
+    <div class="ad-about">
+      <div class="ad-about-head">
+        <div class="ad-about-logo">B</div>
+        <div>
+          <h3>Branch（分支）</h3>
+          <p>纪念家族事物的开源软件</p>
+        </div>
+      </div>
+      <p class="ad-about-intro">
+        Branch（分支）用于纪念家族事物：把族谱、字辈、族史、相册、家族历史、土地、坟茔与礼尚往来收在一处。
+        不用数据库，所有资料都以文件保存，部署简单，适合一个家族长期自己维护。
+      </p>
+      <dl class="ad-about-list">
+        <div><dt>许可证</dt><dd><a href="https://github.com/likeweixue/branch/blob/main/LICENSE" target="_blank" rel="noopener">MIT</a></dd></div>
+        <div><dt>开发者</dt><dd>workbuddy，Trae，麻昌生（likeweixue）</dd></div>
+        <div><dt>开源地址</dt><dd><a href="https://github.com/likeweixue/branch" target="_blank" rel="noopener">https://github.com/likeweixue/branch</a></dd></div>
+      </dl>
+    </div>
   </section>
 </div>
 

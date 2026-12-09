@@ -66,5 +66,6 @@ $treeCaps = zp_tree_capsule($settings, 'chronicle.php', $pageTree);
 </main>
 
 <script src="<?= zp_asset('assets/js/nav.js') ?>"></script>
+<script src="<?= zp_asset('assets/js/capsule.js') ?>"></script>
 </body>
 </html>

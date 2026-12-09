@@ -25,7 +25,7 @@
     var lt = settings.line_types;
     if (!Array.isArray(lt) || !lt.length) {
       lt = [
-        { id: 'lt1', label: '父子 / 母子', color: (settings.lines && settings.lines.parent) || '#cfd3d8', kind: 'parent' },
+        { id: 'lt1', label: '父子 / 母子', color: (settings.lines && settings.lines.parent) || '#1f1f1f', kind: 'parent' },
         { id: 'lt2', label: '两姓结姻', color: (settings.lines && settings.lines.marriage) || '#e5484d', kind: 'marriage' }
       ];
     }
@@ -235,7 +235,7 @@
     svg.appendChild(defs);
     markerCache = {};          // 每次重绘都重建箭头标记
 
-    var parentColor = lineColorOf('parent', (settings.lines && settings.lines.parent) || '#cfd3d8');
+    var parentColor = lineColorOf('parent', (settings.lines && settings.lines.parent) || '#1f1f1f');
     var marriageColor = lineColorOf('marriage', (settings.lines && settings.lines.marriage) || '#e5484d');
 
     // 父子/母子连线（成员指定了关系线类型时，用该类型的颜色）
@@ -243,8 +243,11 @@
       var pid = primaryParentId(m);
       if (!pid || !pos[pid] || !pos[m.id]) return;
       var key = arrowKey('parent', pid, m.id);
-      var c = edgeStyle(key).c || parentColor;
-      if (!edgeStyle(key).c && m.link_type) {
+      // 旧版保存过默认灰 #cfd3d8，这里统一当作未设置，父子线一律回到黑色
+      var styleColor = edgeStyle(key).c;
+      if (styleColor && styleColor.toLowerCase() === '#cfd3d8') styleColor = '';
+      var c = styleColor || parentColor;
+      if (!styleColor && m.link_type) {
         var t = lineTypeById(m.link_type);
         if (t && t.color) c = t.color;
       }
@@ -353,7 +356,7 @@
 
   var defs, markerCache;
   function markerId(color, at) {
-    var c = String(color || '#cfd3d8').replace(/[^0-9a-z]/gi, '');
+    var c = String(color || '#1f1f1f').replace(/[^0-9a-z]/gi, '');
     var id = 'zp-ar-' + c + '-' + at;
     if (!markerCache[id]) {
       markerCache[id] = true;
@@ -987,7 +990,7 @@
     if (!box) return;
     var html = '';
     lineTypes().forEach(function (t) {
-      var col = t.color || '#cfd3d8';
+      var col = t.color || '#1f1f1f';
       html += '<div><i style="background:' + esc(col) + '"></i>' + esc(t.label || '关系线') + '</div>';
     });
     box.innerHTML = html;
