@@ -121,6 +121,8 @@ button{font-family:inherit; cursor:pointer;}
 .zp-node .nd-name-v{font-size:13px; text-anchor:middle;}
 .zp-node .nd-zb{font-family:var(--mono); font-size:9px; letter-spacing:.1em; fill:var(--muted); text-anchor:start;}
 .zp-node .nd-zb-v{letter-spacing:0; text-anchor:middle;}
+.zp-node .nd-zb-zi{fill:#e5484d; font-weight:600;}
+.zp-node .nd-gender-v{font-size:8px; letter-spacing:.06em; opacity:.85; fill:var(--muted);}
 
 /* —— 悬浮信息卡 —— */
 .zp-tip{position:fixed; z-index:120; min-width:210px; max-width:280px; background:var(--card); border:1px solid var(--hair);

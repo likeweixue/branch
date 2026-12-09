@@ -459,12 +459,22 @@
       g.appendChild(vName);
 
       var vSub = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      vSub.setAttribute('class', 'nd-zb nd-zb-v');
-      var subY = Math.min(58, Math.max(44, y0 + span + 15));
+      vSub.setAttribute('class', 'nd-zb nd-zb-v' + (m.zi_bei ? ' nd-zb-zi' : ''));
+      var hasZbV = !!m.zi_bei;
+      /* 字辈在上、性别在下；只有性别时放在同一位置 */
+      var subY = Math.min(hasZbV ? 52 : 58, Math.max(44, y0 + span + 15));
       vSub.setAttribute('x', 0); vSub.setAttribute('y', subY.toFixed(1));
       vSub.setAttribute('text-anchor', 'middle');
-      vSub.textContent = m.zi_bei ? ('〔' + m.zi_bei + '〕') : (m.gender === 'female' ? '女' : '男');
+      vSub.textContent = hasZbV ? m.zi_bei : (m.gender === 'female' ? '女' : '男');
       g.appendChild(vSub);
+      if (hasZbV) {
+        var vGen = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        vGen.setAttribute('class', 'nd-zb nd-zb-v nd-gender-v');
+        vGen.setAttribute('x', 0); vGen.setAttribute('y', Math.min(63, subY + 10).toFixed(1));
+        vGen.setAttribute('text-anchor', 'middle');
+        vGen.textContent = m.gender === 'female' ? '女' : '男';
+        g.appendChild(vGen);
+      }
     } else {
       var ava = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
       ava.setAttribute('class', 'nd-ava');
@@ -533,12 +543,25 @@
 
   /* ---------------- 悬停信息卡 + 称呼 ---------------- */
   var tip;
+  /** 把 2026-08-06 / 2026-08-06 18:55:09 显示成「2026 年 8 月 6 日 18:55:09」 */
+  function fmtLifeCN(s) {
+    s = String(s || '').trim();
+    if (!s) return '';
+    var m = /^(\d{4})(?:[-.\/](\d{1,2}))?(?:[-.\/](\d{1,2}))?(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/.exec(s);
+    if (!m) return s;
+    function p2(n) { n = String(n); return n.length < 2 ? '0' + n : n; }
+    var out = m[1] + ' 年';
+    if (m[2]) out += ' ' + parseInt(m[2], 10) + ' 月';
+    if (m[3]) out += ' ' + parseInt(m[3], 10) + ' 日';
+    if (m[4] !== undefined) out += ' ' + p2(m[4]) + ':' + p2(m[5]) + (m[6] !== undefined ? ':' + p2(m[6]) : '');
+    return out;
+  }
   function showTip(m, e) {
     tip = document.getElementById('zpTip');
     var call = (me && me !== m.id) ? kinship(me, m.id) : (me === m.id ? '我（本人）' : null);
     var zb = m.zi_bei ? '字辈「' + m.zi_bei + '」' : '未设字辈';
-    var life = m.birth ? m.birth : '未知';
-    if (m.death) life += ' ～ ' + m.death;
+    var birthText = m.birth ? fmtLifeCN(m.birth) : '未知';
+    var deathText = m.death ? fmtLifeCN(m.death) : '未知';
     var relText = call ? call : (me ? '（无直接血缘路径）' : '登录后显示称呼');
     // 只有后台标了「已故」并且录了坟，才显示安葬地
     var gv = (m.death && graveOf[m.id]) ? graveOf[m.id] : null;
@@ -558,7 +581,8 @@
         '<div class="t-name">' + esc(m.name) + (m.zi_bei ? '<span class="t-zb">' + esc(m.zi_bei) + '</span>' : '') + '</div>' +
       '</div>' +
       '<div class="t-row"><span>性别</span><b>' + (m.gender === 'female' ? '女' : '男') + '</b></div>' +
-      '<div class="t-row"><span>生卒</span><b>' + esc(life) + '</b></div>' +
+      '<div class="t-row"><span>生于</span><b>' + esc(birthText) + '</b></div>' +
+      '<div class="t-row"><span>卒于</span><b>' + esc(deathText) + '</b></div>' +
       '<div class="t-row"><span>字辈</span><b>' + esc(zb) + '</b></div>' +
       (m.bio ? '<div class="t-row"><span>简介</span><b style="font-weight:400;max-width:160px;text-align:right">' + esc(m.bio) + '</b></div>' : '') +
       graveRow +

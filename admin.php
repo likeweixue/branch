@@ -360,19 +360,19 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
 
 <div class="ad-wrap">
   <div class="ad-nav">
-    <button data-tab="members" class="on">成员管理</button>
-    <button data-tab="trees">族谱管理</button>
-    <button data-tab="zb">字辈与排列</button>
+    <button data-tab="members" class="on">成员</button>
+    <button data-tab="trees">族谱</button>
+    <button data-tab="zb">字辈</button>
     <button data-tab="chronicle">族史</button>
-    <button data-tab="lines">连线类型</button>
-    <button data-tab="users">用户管理</button>
+    <button data-tab="lines">连线</button>
+    <button data-tab="users">用户</button>
     <button data-tab="gifts">礼尚往来</button>
-    <button data-tab="quotes">语录管理</button>
-    <button data-tab="history">历史管理</button>
-    <button data-tab="album">相册管理</button>
-    <button data-tab="land">土地管理</button>
-    <button data-tab="grave">坟茔管理</button>
-    <button data-tab="review">续谱审核<?php $pend = zp_subs_pending_count($subs_local); ?><?php if ($pend > 0): ?> <span class="ad-badge"><?= $pend ?></span><?php endif; ?></button>
+    <button data-tab="quotes">语录</button>
+    <button data-tab="history">历史</button>
+    <button data-tab="album">相册</button>
+    <button data-tab="land">土地</button>
+    <button data-tab="grave">坟茔</button>
+    <button data-tab="review">续谱<?php $pend = zp_subs_pending_count($subs_local); ?><?php if ($pend > 0): ?> <span class="ad-badge"><?= $pend ?></span><?php endif; ?></button>
     <button data-tab="settings">设置</button>
     <button data-tab="about">关于</button>
   </div>

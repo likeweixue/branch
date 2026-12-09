@@ -56,6 +56,9 @@
   var mode = 'move';
   var pending = null;         // 连线模式的起点
   var selNode = null;         // 选中的人物（主选）
+  var relCollapsed = false;   // 「亲属关系」是否折叠
+  var dirty = false;          // 面板里有未写入的改动
+  var saveTimer = null, saveBusy = false, saveAgain = false;
   var selNodes = {};          // 框选 / 多选的人物集合
   var selEdge = null;         // 选中的连线键
   var spaceDown = false;      // 按住空格临时平移
@@ -67,6 +70,8 @@
   var guideV = document.getElementById('edGuideV');
   var guideH = document.getElementById('edGuideH');
   var panel = document.getElementById('edPanel');
+  // 鼠标在面板上时滚轮只滚动面板，不缩放画布
+  panel.addEventListener('wheel', function (e) { e.stopPropagation(); }, { passive: true });
   var SVGNS = 'http://www.w3.org/2000/svg';
 
   /* 尺寸与排列常量 */
@@ -261,7 +266,7 @@
         '<div class="ed-name"' + (vfs ? ' style="font-size:' + vfs + 'px"' : '') + '>' + esc(m.name) + '</div>' +
         '<div class="ed-sub">' +
           (m.zi_bei ? '<span class="ed-zb">' + esc(m.zi_bei) + '</span>' : '') +
-          (m.birth ? '<span class="ed-birth">' + esc(m.birth) + '</span>' : '') +
+          '<span class="ed-gender-mark">' + (m.gender === 'female' ? '女' : '男') + '</span>' +
           (m.dead ? '<span class="ed-dead-mark">亡</span>' : '') +
         '</div>';
       nodesLayer.appendChild(el);
@@ -826,6 +831,7 @@
   }
 
   function selectNode(id, add) {
+    capturePanelEdits(); flushDirty();
     selEdge = null;
     if (!id) { clearSel(); return; }
     if (add) {
@@ -843,6 +849,7 @@
   }
 
   function selectNodes(ids) {
+    capturePanelEdits(); flushDirty();
     selEdge = null;
     selNodes = {};
     ids.forEach(function (id) { selNodes[id] = true; });
@@ -854,6 +861,7 @@
   }
 
   function selectEdge(key) {
+    capturePanelEdits(); flushDirty();
     selEdge = key;
     selNode = null;
     selNodes = {};
@@ -863,6 +871,7 @@
     updateHandles();
   }
   function clearSel() {
+    capturePanelEdits(); flushDirty();
     selNode = null; selEdge = null;
     selNodes = {};
     applySelClasses();
@@ -934,6 +943,102 @@
       '<label class="ed-sw ed-sw-custom" title="自定义颜色"><input type="color" value="' + (current || '#1f1f1f') + '" data-role="pick"></label></div>';
   }
 
+  /* ---------- 头像 / 日期 / 自动保存 ---------- */
+  function initialOf(name) {
+    var s = String(name || '?').trim();
+    return s ? s.charAt(0) : '?';
+  }
+  function pad2(n) { n = String(n); return n.length < 2 ? '0' + n : n; }
+  function fmtDateCN(s) {
+    s = String(s || '').trim();
+    if (!s) return '';
+    var m = /^(\d{4})(?:[-.\/](\d{1,2}))?(?:[-.\/](\d{1,2}))?(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/.exec(s);
+    if (!m) return s;
+    var out = m[1] + ' 年';
+    if (m[2]) out += ' ' + parseInt(m[2], 10) + ' 月';
+    if (m[3]) out += ' ' + parseInt(m[3], 10) + ' 日';
+    if (m[4] !== undefined) out += ' ' + pad2(m[4]) + ':' + pad2(m[5]) + (m[6] !== undefined ? ':' + pad2(m[6]) : '');
+    return out;
+  }
+  function cleanAvatarUrl(u) {
+    u = String(u || '').trim();
+    if (!u) return '';
+    if (/^https?:\/\//i.test(u)) return u;
+    if (/^\/\//.test(u)) return u;
+    if (/^\/[^\/]/.test(u)) return u;
+    if (/^(\.\.?\/)?[\w\-.%/]+\.(jpe?g|png|gif|webp|avif|svg)$/i.test(u)) return u;
+    return '';
+  }
+  function markDirty() {
+    dirty = true;
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () { saveTree(true); }, 700);
+  }
+  function saveNow() {
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+    saveTree(true);
+  }
+  /** 把面板里正在编辑但还没触发 change 的内容收回成员对象 */
+  function capturePanelEdits() {
+    if (!selNode) return;
+    var m = get(selNode);
+    if (!m) return;
+    function set(k, v) {
+      var old = m[k] === undefined || m[k] === null ? '' : String(m[k]);
+      var val = v === undefined || v === null ? '' : String(v);
+      if (old !== val) { m[k] = v; dirty = true; }
+    }
+    var n = document.getElementById('edNoteIn');
+    if (n) set('note', n.value);
+    var b = document.getElementById('edBioIn');
+    if (b) set('bio', b.value);
+    var bi = document.getElementById('edBirthIn');
+    if (bi && !bi.hidden) set('birth', bi.value.trim());
+    var di = document.getElementById('edDeathIn');
+    if (di && !di.hidden) set('death', di.value.trim() || null);
+  }
+  /** 保存成员 + 布局；silent=true 为自动保存，成功时不打扰 */
+  function saveTree(silent) {
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+    if (saveBusy) { saveAgain = true; return; }
+    saveBusy = true;
+    var payload = members.map(function (m) {
+      var p = posMap[m.id];
+      var copy = {};
+      Object.keys(m).forEach(function (k) { copy[k] = m[k]; });
+      copy.pos = p ? { x: Math.round(p.x + NODE_W / 2), y: Math.round(p.y + NODE_H / 2) } : null;
+      return copy;
+    });
+    fetch('api.php?action=save_tree', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tree: STATE.tree || '',
+        members: payload,
+        styles: styles,
+        arrows: {},
+        free_edges: freeEdges,
+        layout: orient,
+        layout_mode: posMode
+      })
+    }).then(function (r) { return r.json(); }).then(function (r) {
+      saveBusy = false;
+      if (r.ok) {
+        dirty = false;
+        if (!silent) toast(posMode === 'custom' ? '已保存：前台会照这个布局显示' : '已保存');
+      } else {
+        toast(r.msg || '保存失败');
+      }
+      if (saveAgain) { saveAgain = false; saveTree(true); }
+    }).catch(function () {
+      saveBusy = false;
+      toast(silent ? '自动保存失败，请检查网络' : '网络错误');
+      if (saveAgain) { saveAgain = false; saveTree(true); }
+    });
+  }
+  function flushDirty() {
+    if (dirty || saveTimer) saveNow();
+  }
+
   /** 子女实际画线的那位父/母（有父走父，否则走母） */
   function primaryParentId(m) {
     if (m.father_id && get(m.father_id)) return m.father_id;
@@ -989,23 +1094,49 @@
         '<svg class="ed-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 4.6h10.8"/><path d="M6.4 2.6h3.2"/><path d="M4.5 4.6 5.2 13a1 1 0 0 0 1 .9h3.6a1 1 0 0 0 1-.9l.7-8.4"/></svg></button></div>';
     });
 
+    var avaUrl = String(m.avatar || '').trim();
+    var foldCls = relCollapsed ? ' is-folded' : '';
     panel.innerHTML =
-      '<div class="ed-ph"><div>' +
-        '<div class="ed-pn"><span class="ed-pn-name" data-act="rename" title="点击直接改名">' + esc(m.name) + '</span>' +
-          (m.zi_bei ? '<span class="ed-pt">' + esc(m.zi_bei) + '</span>' : '') + '</div>' +
-        '<div class="ed-ps">' +
-          '<button type="button" class="ed-gender' + (m.gender === 'female' ? '' : ' on') + '" data-act="gender" data-g="male">男</button>' +
-          '<span class="ed-gsep">/</span>' +
-          '<button type="button" class="ed-gender' + (m.gender === 'female' ? ' on' : '') + '" data-act="gender" data-g="female">女</button>' +
-          (m.birth ? '<span class="ed-pmeta">· ' + esc(m.birth) + '</span>' : '') +
-          (m.death ? '<span class="ed-pmeta">· 故 ' + esc(m.death) + '</span>' : '') + '</div>' +
-        '<div class="ed-pz">' +
-          (m.zi_bei
-            ? '<button type="button" class="ed-pz-btn" data-act="zibei" title="点击修改字辈">字辈 · ' + esc(m.zi_bei) + '</button>'
-            : '<button type="button" class="ed-pz-add" data-act="zibei" title="添加字辈">＋ 添加字辈</button>') +
+      '<div class="ed-ph">' +
+        '<div class="ed-ava-wrap">' +
+          '<button type="button" class="ed-ava" data-act="avatar" title="设置头像">' +
+            (avaUrl ? '<img src="' + esc(avaUrl) + '" alt="" referrerpolicy="no-referrer">' : '<i>' + esc(initialOf(m.name)) + '</i>') +
+          '</button>' +
+          '<div class="ed-ava-pop" id="edAvaPop" hidden>' +
+            '<div class="ed-ava-pop-t">头像链接（图床地址）</div>' +
+            '<input type="text" id="edAvaUrl" value="' + esc(avaUrl) + '" placeholder="https://..." autocomplete="off">' +
+            '<div class="ed-ava-pop-a"><button type="button" class="zp-btn ghost" data-act="ava-clear">清除</button>' +
+              '<button type="button" class="zp-btn accent" data-act="ava-save">保存</button></div>' +
+          '</div>' +
         '</div>' +
-      '</div><button type="button" class="ed-px" data-act="close"><svg class="ed-i" viewBox="0 0 16 16"><path d="M4.2 4.2 11.8 11.8M11.8 4.2 4.2 11.8"/></svg></button></div>' +
-      '<div class="ed-sec"><div class="ed-st">亲属关系</div>' + rows.join('') + frees.join('') + '</div>' +
+        '<div class="ed-pinfo">' +
+          '<div class="ed-pn"><span class="ed-pn-name" data-act="rename" title="点击直接改名">' + esc(m.name) + '</span>' +
+            (m.zi_bei ? '<span class="ed-pt">' + esc(m.zi_bei) + '</span>' : '') + '</div>' +
+          '<div class="ed-ps">' +
+            '<button type="button" class="ed-gender' + (m.gender === 'female' ? '' : ' on') + '" data-act="gender" data-g="male">男</button>' +
+            '<span class="ed-gsep">/</span>' +
+            '<button type="button" class="ed-gender' + (m.gender === 'female' ? ' on' : '') + '" data-act="gender" data-g="female">女</button>' +
+          '</div>' +
+          '<div class="ed-dates">' +
+            '<div class="ed-date-row"><span>生于</span>' +
+              '<button type="button" class="ed-date" data-act="birth">' + esc(m.birth ? fmtDateCN(m.birth) : '未设置') + '</button>' +
+              '<input class="ed-date-in" id="edBirthIn" type="text" value="' + esc(m.birth || '') + '" placeholder="YYYY-MM-DD HH:mm:ss" hidden>' +
+            '</div>' +
+            '<div class="ed-date-row"><span>卒于</span>' +
+              '<button type="button" class="ed-date" data-act="death">' + esc(m.death ? fmtDateCN(m.death) : '未设置') + '</button>' +
+              '<input class="ed-date-in" id="edDeathIn" type="text" value="' + esc(m.death || '') + '" placeholder="YYYY-MM-DD HH:mm:ss" hidden>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ed-pz">' +
+            (m.zi_bei
+              ? '<button type="button" class="ed-pz-btn" data-act="zibei" title="点击修改字辈">字辈 · ' + esc(m.zi_bei) + '</button>'
+              : '<button type="button" class="ed-pz-add" data-act="zibei" title="添加字辈">＋ 添加字辈</button>') +
+          '</div>' +
+        '</div>' +
+        '<button type="button" class="ed-px" data-act="close"><svg class="ed-i" viewBox="0 0 16 16"><path d="M4.2 4.2 11.8 11.8M11.8 4.2 4.2 11.8"/></svg></button>' +
+      '</div>' +
+      '<div class="ed-sec"><div class="ed-st ed-fold-h' + foldCls + '"><span>亲属关系</span><i class="ed-caret">▴</i></div>' +
+        '<div class="ed-sec-body"' + (relCollapsed ? ' hidden' : '') + '>' + rows.join('') + frees.join('') + '</div></div>' +
       '<div class="ed-sec"><div class="ed-st">备注</div>' +
         '<textarea class="ed-note-in" id="edNoteIn" rows="2" placeholder="如：过继、迁居、生平小记…">' + esc(m.note || '') + '</textarea>' +
       '</div>' +
@@ -1084,11 +1215,60 @@
 
   /* 面板内的事件委托 */
   panel.addEventListener('click', function (e) {
+    // 面板内点击不传给画布，避免重绘后点到空白把选中的取消掉
+    e.stopPropagation();
+    var foldHead = e.target.closest('.ed-fold-h');
+    if (foldHead) {
+      relCollapsed = !relCollapsed;
+      foldHead.classList.toggle('is-folded', relCollapsed);
+      var foldBody = foldHead.nextElementSibling;
+      if (foldBody) foldBody.hidden = relCollapsed;
+      return;
+    }
     var btn = e.target.closest('[data-act]');
     if (!btn) return;
     var act = btn.dataset.act;
 
     if (act === 'close') { clearSel(); return; }
+    if (act === 'avatar') {
+      var pop = document.getElementById('edAvaPop');
+      if (pop) {
+        pop.hidden = !pop.hidden;
+        if (!pop.hidden) {
+          var ip = document.getElementById('edAvaUrl');
+          if (ip) { ip.focus(); ip.select(); }
+        }
+      }
+      return;
+    }
+    if (act === 'ava-save') {
+      var am = get(selNode);
+      var ip2 = document.getElementById('edAvaUrl');
+      var au = cleanAvatarUrl(ip2 ? ip2.value : '');
+      if (!am) return;
+      if (!au) { toast('请输入以 http(s) 开头的图片链接'); return; }
+      am.avatar = au;
+      saveNow();
+      renderPanel();
+      toast('头像已更新');
+      return;
+    }
+    if (act === 'ava-clear') {
+      var cm = get(selNode);
+      if (cm) {
+        cm.avatar = '';
+        saveNow();
+        renderPanel();
+        toast('已清除头像');
+      }
+      return;
+    }
+    if (act === 'birth' || act === 'death') {
+      btn.hidden = true;
+      var dateIn = btn.parentNode.querySelector('.ed-date-in');
+      if (dateIn) { dateIn.hidden = false; dateIn.focus(); dateIn.select(); }
+      return;
+    }
     if (act === 'goto') { selectNode(btn.dataset.id); return; }
     if (act === 'edge') { selectEdge(btn.dataset.key); return; }
     if (act === 'newline') { newLineModal(selNode, null); return; }
@@ -1098,8 +1278,8 @@
       var gm = get(selNode);
       if (gm) {
         gm.gender = btn.dataset.g === 'female' ? 'female' : 'male';
-        renderNodes(); renderLines(); renderPanel();
-        toast('性别已改为「' + (gm.gender === 'female' ? '女' : '男') + '」，记得保存布局');
+        renderNodes(); renderLines(); renderPanel(); markDirty();
+        toast('性别已改为「' + (gm.gender === 'female' ? '女' : '男') + '」');
       }
       return;
     }
@@ -1108,8 +1288,8 @@
       var dm = get(selNode);
       if (dm) {
         dm.dead = !dm.dead;
-        renderNodes(); renderLines(); renderPanel();
-        toast(dm.dead ? '已标记为已故，记得保存布局' : '已取消已故标记');
+        renderNodes(); renderLines(); renderPanel(); markDirty();
+        toast(dm.dead ? '已标记为已故' : '已取消已故标记');
       }
       return;
     }
@@ -1186,8 +1366,8 @@
         var v = input.value.trim();
         if (v && v !== m.name) {
           m.name = v;
-          renderNodes(); renderLines();
-          toast('名字已改，点「保存布局」写入');
+          renderNodes(); renderLines(); markDirty();
+          toast('名字已改');
         }
       }
       renderPanel();
@@ -1221,8 +1401,8 @@
         var v = input.value.trim().slice(0, 4);
         if (v !== (m.zi_bei || '')) {
           if (v) m.zi_bei = v; else delete m.zi_bei;
-          renderNodes(); renderLines();
-          toast(v ? ('字辈已设为「' + v + '」，记得保存布局') : '已清除字辈');
+          renderNodes(); renderLines(); markDirty();
+          toast(v ? ('字辈已设为「' + v + '」') : '已清除字辈');
         }
       }
       renderPanel();
@@ -1236,17 +1416,39 @@
     input.addEventListener('blur', function () { commit(true); });
   }
 
-  /* 备注 / 简介：改完在保存布局时一起写入 */
+  /* 备注 / 简介 / 生卒：改动后自动保存 */
   panel.addEventListener('change', function (e) {
     if (!e.target || !selNode) return;
     var nm = get(selNode);
     if (!nm) return;
     if (e.target.id === 'edNoteIn') {
       nm.note = e.target.value.trim();
-      toast('备注已更新，记得保存布局');
+      markDirty();
     } else if (e.target.id === 'edBioIn') {
       nm.bio = e.target.value.trim();
-      toast('简介已更新，记得保存布局');
+      markDirty();
+    } else if (e.target.id === 'edBirthIn') {
+      nm.birth = e.target.value.trim();
+      markDirty();
+      e.target.hidden = true;
+      var bb = e.target.parentNode.querySelector('.ed-date');
+      if (bb) { bb.textContent = nm.birth ? fmtDateCN(nm.birth) : '未设置'; bb.hidden = false; }
+    } else if (e.target.id === 'edDeathIn') {
+      nm.death = e.target.value.trim() || null;
+      markDirty();
+      e.target.hidden = true;
+      var db = e.target.parentNode.querySelector('.ed-date');
+      if (db) { db.textContent = nm.death ? fmtDateCN(nm.death) : '未设置'; db.hidden = false; }
+    }
+  });
+  panel.addEventListener('keydown', function (e) {
+    if (e.target.id !== 'edBirthIn' && e.target.id !== 'edDeathIn') return;
+    if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+    else if (e.key === 'Escape') {
+      var nm = get(selNode);
+      var key = e.target.id === 'edBirthIn' ? 'birth' : 'death';
+      if (nm) e.target.value = nm[key] || '';
+      e.target.blur();
     }
   });
 
@@ -1258,6 +1460,15 @@
     renderLines(); renderPanel();
   });
   panel.addEventListener('input', function (e) {
+    if (e.target.id === 'edNoteIn' || e.target.id === 'edBioIn') {
+      var nm = get(selNode);
+      if (nm) {
+        if (e.target.id === 'edNoteIn') nm.note = e.target.value;
+        else nm.bio = e.target.value;
+        markDirty();
+      }
+      return;
+    }
     if (!e.target.matches('input[data-role=pick]') || !selEdge) return;
     setStyle(selEdge, e.target.value, styleOf(selEdge).a);
     renderLines();
@@ -1732,28 +1943,8 @@
 
   /* 保存：成员 + 连线样式 + 自定义线 + 排列方式 */
   document.getElementById('edSave').addEventListener('click', function () {
-    var payload = members.map(function (m) {
-      var p = posMap[m.id];
-      var copy = {};
-      Object.keys(m).forEach(function (k) { copy[k] = m[k]; });
-      copy.pos = p ? { x: Math.round(p.x + NODE_W / 2), y: Math.round(p.y + NODE_H / 2) } : null;
-      return copy;
-    });
-    fetch('api.php?action=save_tree', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        tree: STATE.tree || '',
-        members: payload,
-        styles: styles,
-        arrows: {},
-        free_edges: freeEdges,
-        layout: orient,
-        layout_mode: posMode
-      })
-    }).then(function (r) { return r.json(); }).then(function (r) {
-      if (r.ok) toast(posMode === 'custom' ? '已保存：前台会照这个布局显示' : '已保存');
-      else toast(r.msg || '保存失败');
-    }).catch(function () { toast('网络错误'); });
+    capturePanelEdits();
+    saveTree(false);
   });
 
   /* ------------------------------------------------------------------
