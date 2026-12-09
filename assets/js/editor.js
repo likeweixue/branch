@@ -1009,6 +1009,9 @@
       '<div class="ed-sec"><div class="ed-st">备注</div>' +
         '<textarea class="ed-note-in" id="edNoteIn" rows="2" placeholder="如：过继、迁居、生平小记…">' + esc(m.note || '') + '</textarea>' +
       '</div>' +
+      '<div class="ed-sec"><div class="ed-st">简介</div>' +
+        '<textarea class="ed-note-in" id="edBioIn" rows="4" placeholder="生平、事迹，显示在前台成员简介里…">' + esc(m.bio || '') + '</textarea>' +
+      '</div>' +
       '<div class="ed-sec"><div class="ed-st">状态</div>' +
         '<div class="ed-dead"><span>已故</span>' +
           '<button type="button" class="ed-switch' + (m.dead ? ' on' : '') + '" data-act="dead" role="switch" aria-checked="' + (m.dead ? 'true' : 'false') + '"><i></i></button>' +
@@ -1233,13 +1236,17 @@
     input.addEventListener('blur', function () { commit(true); });
   }
 
-  /* 备注：改完在保存布局时一起写入 */
+  /* 备注 / 简介：改完在保存布局时一起写入 */
   panel.addEventListener('change', function (e) {
-    if (!e.target || e.target.id !== 'edNoteIn' || !selNode) return;
+    if (!e.target || !selNode) return;
     var nm = get(selNode);
-    if (nm) {
+    if (!nm) return;
+    if (e.target.id === 'edNoteIn') {
       nm.note = e.target.value.trim();
       toast('备注已更新，记得保存布局');
+    } else if (e.target.id === 'edBioIn') {
+      nm.bio = e.target.value.trim();
+      toast('简介已更新，记得保存布局');
     }
   });
 
