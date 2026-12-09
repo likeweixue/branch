@@ -19,6 +19,14 @@ $members  = zp_load_json(MEMBERS_FILE, []);
 $graves   = zp_load_json(GRAVES_FILE, []);
 $isAdmin  = $cur && ($cur['role'] ?? '') === 'admin';
 $me       = $cur['member_id'] ?? null;
+$pageTree = zp_page_tree($settings);
+$treeCaps = zp_tree_capsule($settings, 'grave.php', $pageTree);
+
+if ($pageTree) {
+    $graves = array_values(array_filter($graves, function ($g) use ($pageTree) {
+        return zp_in_tree($g, $pageTree);
+    }));
+}
 
 $byId = [];
 foreach ($members as $m) { $byId[$m['id']] = $m; }
@@ -173,7 +181,10 @@ $zp_grave = [
       <span><b><?= $withGeo ?></b> 座已标点</span>
       <?php if ($earliest): ?><span>最早 <b><?= zp_h($earliest) ?></b> 年</span><?php endif; ?>
     </div>
-    <?php if ($isAdmin): ?><a class="zp-btn accent pg-hero-act" href="admin.php#grave">录入</a><?php endif; ?>
+    <div class="pg-hero-actions">
+      <?= $treeCaps ?>
+      <?php if ($isAdmin): ?><a class="zp-btn accent pg-hero-act" href="admin.php#grave">录入</a><?php endif; ?>
+    </div>
   </header>
 
   <?php if (!$graves): ?>

@@ -105,6 +105,8 @@
 .al-caps .al-chip:hover { background: rgba(255,255,255,.72); color: var(--ink); }
 .al-caps .al-chip.sel { background: #fff; color: var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,.10); }
 .al-caps .al-manage { color: var(--accent); }
+/* 家族切换：放在搜索胶囊下面 */
+.al-tree-caps { position: fixed; left: 16px; top: 110px; z-index: 70; max-width: calc(100vw - 32px); }
 
 /* —— 空态 —— */
 .al-blank { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
@@ -148,6 +150,7 @@
   .al-tab { left: 10px; top: 64px; }
   .al-hud { left: 10px; right: 10px; top: 104px; width: auto; padding: 10px 12px; }
   .al-caps { left: 10px; top: 62px; }
+  .al-tree-caps { left: 10px; top: 102px; }
   .al-hud h1 { font-size: 19px; margin: 4px 0; }
   .al-chips { max-height: 56px; }
   .al-hint { display: none; }

@@ -15,6 +15,14 @@ $settings = zp_load_json(SETTINGS_FILE, zp_default_settings());
 $members  = zp_load_json(MEMBERS_FILE, []);
 $quotes   = zp_load_json(QUOTES_FILE, []);
 $isAdmin  = $cur && ($cur['role'] ?? '') === 'admin';
+$pageTree = zp_page_tree($settings);
+$treeCaps = zp_tree_capsule($settings, 'quotes.php', $pageTree);
+
+if ($pageTree) {
+    $quotes = array_values(array_filter($quotes, function ($q) use ($pageTree) {
+        return zp_in_tree($q, $pageTree);
+    }));
+}
 
 $byId = [];
 foreach ($members as $m) { $byId[$m['id']] = $m; }
@@ -64,9 +72,12 @@ foreach ($quotes as $q) {
       <span>共 <b><?= count($quotes) ?></b> 条</span>
       <span>出自 <b><?= count($speakers) ?></b> 位长辈</span>
     </div>
-    <?php if ($isAdmin): ?>
-      <a class="zp-btn accent pg-hero-act" href="admin.php#quotes">管理</a>
-    <?php endif; ?>
+    <div class="pg-hero-actions">
+      <?php if ($isAdmin): ?>
+        <a class="zp-btn accent pg-hero-act" href="admin.php#quotes">管理</a>
+      <?php endif; ?>
+      <?= $treeCaps ?>
+    </div>
   </section>
 
   <?php if ($quotes): ?>

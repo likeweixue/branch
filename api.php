@@ -108,6 +108,13 @@ function zp_member_ids($arr, $members) {
     return $out;
 }
 
+/** 记录所属族谱：非法 slug 回退为空（主谱） */
+function zp_tree_slug($settings, $v) {
+    $slug = preg_replace('/[^\w\-]/', '', (string) $v);
+    if ($slug !== '' && !in_array($slug, array_column(zp_trees($settings), 'slug'), true)) $slug = '';
+    return $slug;
+}
+
 $action = $_GET['action'] ?? ($_POST['action'] ?? '');
 
 switch ($action) {
@@ -543,6 +550,43 @@ switch ($action) {
             }
             $settings['trees'] = $trees;
         }
+        // 多套族史：每套可绑定一个家族（tree 为空串 = 主谱，null = 通用）
+        if (isset($in['chronicle_sets']) && is_array($in['chronicle_sets'])) {
+            $chSets = [];
+            $validSlugs = array_column(zp_trees($settings), 'slug');
+            foreach ($in['chronicle_sets'] as $i => $s) {
+                if (!is_array($s)) continue;
+                $id = preg_replace('/[^\w\-]/', '', (string) ($s['id'] ?? ''));
+                if ($id === '') $id = 'ch' . ($i + 1);
+                $tree = array_key_exists('tree', $s) ? (string) $s['tree'] : '__none';
+                if ($tree === '__none' || $tree === 'null') {
+                    $tree = null;
+                } elseif ($tree === '') {
+                    $tree = '';
+                } elseif (!in_array($tree, $validSlugs, true)) {
+                    $tree = null;
+                }
+                $title = trim((string) ($s['title'] ?? ''));
+                $chSets[] = [
+                    'id'      => $id,
+                    'title'   => $title !== '' ? mb_substr($title, 0, 60) : '族史',
+                    'tree'    => $tree,
+                    'content' => (string) ($s['content'] ?? ''),
+                    'updated' => date('Y-m-d H:i:s'),
+                ];
+            }
+            $settings['chronicle_sets'] = $chSets;
+            if ($chSets) {
+                $settings['chronicle'] = [
+                    'title'   => $chSets[0]['title'],
+                    'content' => $chSets[0]['content'],
+                    'updated' => $chSets[0]['updated'],
+                ];
+            } else {
+                // 全部删除时同步清空旧字段，避免旧数据又被当成一套族史显示
+                $settings['chronicle'] = ['title' => '族史', 'content' => '', 'updated' => ''];
+            }
+        }
         // 自定义前台菜单：名称、链接、打开方式
         if (isset($in['menus']) && is_array($in['menus'])) {
             $menus = [];
@@ -657,6 +701,7 @@ switch ($action) {
 
         $quotes  = zp_load_json(QUOTES_FILE, []);
         $members = zp_load_json(MEMBERS_FILE, []);
+        $settingsNow = zp_load_json(SETTINGS_FILE, zp_default_settings());
         $id = trim($in['id'] ?? '');
         $isNew = ($id === '' || zp_find_row($quotes, $id) === null);
 
@@ -664,6 +709,7 @@ switch ($action) {
         if ($member_id && !zp_member_by_id($members, $member_id)) $member_id = null;
 
         $row = [
+            'tree_id'   => zp_tree_slug($settingsNow, $in['tree_id'] ?? ''),
             'member_id' => $member_id,
             'speaker'   => trim($in['speaker'] ?? ''),
             'relation'  => trim($in['relation'] ?? ''),
@@ -718,6 +764,7 @@ switch ($action) {
 
         $events  = zp_load_json(EVENTS_FILE, []);
         $members = zp_load_json(MEMBERS_FILE, []);
+        $settingsNow = zp_load_json(SETTINGS_FILE, zp_default_settings());
         $id = trim($in['id'] ?? '');
         $isNew = ($id === '' || zp_find_row($events, $id) === null);
 
@@ -729,6 +776,7 @@ switch ($action) {
         }
 
         $row = [
+            'tree_id'    => zp_tree_slug($settingsNow, $in['tree_id'] ?? ''),
             'date'       => trim($in['date'] ?? ''),
             'title'      => $title,
             'text'       => trim($in['text'] ?? ''),
@@ -781,6 +829,7 @@ switch ($action) {
 
         $photos  = zp_load_json(PHOTOS_FILE, []);
         $members = zp_load_json(MEMBERS_FILE, []);
+        $settingsNow = zp_load_json(SETTINGS_FILE, zp_default_settings());
         $id = trim($in['id'] ?? '');
         $isNew = ($id === '' || zp_find_row($photos, $id) === null);
 
@@ -792,6 +841,7 @@ switch ($action) {
         }
 
         $row = [
+            'tree_id'    => zp_tree_slug($settingsNow, $in['tree_id'] ?? ''),
             'url'        => $url,
             'title'      => trim($in['title'] ?? ''),
             'date'       => trim($in['date'] ?? ''),
@@ -889,6 +939,7 @@ switch ($action) {
 
         $lands   = zp_load_json(LANDS_FILE, []);
         $members = zp_load_json(MEMBERS_FILE, []);
+        $settingsNow = zp_load_json(SETTINGS_FILE, zp_default_settings());
         $id = trim($in['id'] ?? '');
         $isNew = ($id === '' || zp_find_row($lands, $id) === null);
 
@@ -911,6 +962,7 @@ switch ($action) {
         if (!in_array($status, zp_land_status(), true)) $status = '在册';
 
         $row = [
+            'tree_id'   => zp_tree_slug($settingsNow, $in['tree_id'] ?? ''),
             'name'      => $name,
             'area'      => trim((string) ($in['area'] ?? '')),
             'unit'      => (trim((string) ($in['unit'] ?? '')) ?: '亩'),
@@ -973,6 +1025,7 @@ switch ($action) {
         if ($name === '') zp_json(['ok' => false, 'msg' => '请填写墓名，或选择安葬的家人'], 400);
 
         $graves = zp_load_json(GRAVES_FILE, []);
+        $settingsNow = zp_load_json(SETTINGS_FILE, zp_default_settings());
         $id = trim($in['id'] ?? '');
         $isNew = ($id === '' || zp_find_row($graves, $id) === null);
 
@@ -980,6 +1033,7 @@ switch ($action) {
         if (!in_array($type, zp_grave_types(), true)) $type = '土坟';
 
         $row = [
+            'tree_id'    => zp_tree_slug($settingsNow, $in['tree_id'] ?? ''),
             'name'       => $name,
             'member_ids' => $mid,
             'place'      => trim((string) ($in['place'] ?? '')),
@@ -1040,6 +1094,8 @@ switch ($action) {
         if ($name === '') zp_json(['ok' => false, 'msg' => '礼簿名称不能为空'], 400);
         $type = ($in['type'] ?? 'in') === 'out' ? 'out' : 'in';
         $note = mb_substr(trim((string) ($in['note'] ?? '')), 0, 120);
+        $settingsNow = zp_load_json(SETTINGS_FILE, zp_default_settings());
+        $tree_id = zp_tree_slug($settingsNow, $in['tree_id'] ?? '');
 
         $d = zp_gifts_load();
         $id = trim((string) ($in['id'] ?? ''));
@@ -1048,13 +1104,14 @@ switch ($action) {
             $id = zp_next_id($d['books'], 'gb');
             $d['books'][] = [
                 'id' => $id, 'name' => mb_substr($name, 0, 40), 'type' => $type,
-                'note' => $note, 'created' => date('Y-m-d H:i:s'),
+                'tree_id' => $tree_id, 'note' => $note, 'created' => date('Y-m-d H:i:s'),
             ];
         } else {
             foreach ($d['books'] as &$b) {
                 if ($b['id'] === $id) {
                     $b['name'] = mb_substr($name, 0, 40);
                     $b['type'] = $type;
+                    $b['tree_id'] = $tree_id;
                     $b['note'] = $note;
                     break;
                 }

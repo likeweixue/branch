@@ -16,6 +16,15 @@ $settings = zp_load_json(SETTINGS_FILE, zp_default_settings());
 $members  = zp_load_json(MEMBERS_FILE, []);
 $photos   = zp_load_json(PHOTOS_FILE, []);
 $isAdmin  = $cur && ($cur['role'] ?? '') === 'admin';
+$pageTree = zp_page_tree($settings);
+$treeCaps = zp_tree_capsule($settings, 'album.php', $pageTree);
+
+// 只显示当前家族的照片；没有启用族谱时显示全部
+if ($pageTree) {
+    $photos = array_values(array_filter($photos, function ($p) use ($pageTree) {
+        return zp_in_tree($p, $pageTree);
+    }));
+}
 
 $byId = [];
 foreach ($members as $m) { $byId[$m['id']] = $m; }
@@ -116,6 +125,7 @@ $zp_album = ['photos' => $jsPhotos, 'isAdmin' => $isAdmin];
   <button id="alIn" title="放大（+）" data-capsule-keep>+</button>
   <?php if ($isAdmin): ?><a class="al-manage" href="admin.php#album">管理</a><?php endif; ?>
 </div>
+<?php if ($treeCaps !== ''): ?><div class="al-tree-caps"><?= $treeCaps ?></div><?php endif; ?>
 
 <div class="al-hint" id="alHint"<?= $photos ? '' : ' hidden' ?>>滚轮缩放 · 拖拽平移 · 点击放大</div>
 

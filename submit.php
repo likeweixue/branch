@@ -63,10 +63,13 @@ $zb = $settings['zi_bei'] ?? [];
   .sub-card{background:var(--card); border:1px solid var(--hair); border-radius:0; padding:26px 26px 24px; box-shadow:0 10px 30px rgba(0,0,0,.05);}
   .sub-card h1{font-family:var(--din); font-size:22px; letter-spacing:.03em; margin:0 0 6px;}
   .sub-sub{color:var(--muted); font-size:13px; line-height:1.7; margin:0 0 20px;}
-  .sub-tabs{display:flex; gap:8px; margin-bottom:20px;}
-  .sub-tabs label{border:1.5px solid var(--hair); border-radius:10px; padding:9px 16px; font-size:13px; cursor:pointer; color:var(--ink-soft); display:flex; align-items:center; gap:7px;}
-  .sub-tabs input{accent-color:var(--accent);}
-  .sub-tabs label.on{border-color:var(--accent); color:var(--accent); background:var(--accent-soft);}
+  .sub-tabs{display:inline-flex; gap:4px; margin-bottom:20px; padding:4px; border-radius:999px;
+    background:rgba(10,10,10,.05); box-shadow:0 4px 14px rgba(20,15,10,.08);}
+  .sub-tabs label{border:0; border-radius:999px; padding:8px 16px; font-size:13px; cursor:pointer; color:var(--ink-soft);
+    display:flex; align-items:center; gap:7px; transition:background .16s,color .16s,box-shadow .16s;}
+  .sub-tabs label:hover{background:rgba(255,255,255,.72); color:var(--ink);}
+  .sub-tabs input{position:absolute; width:1px; height:1px; opacity:0;}
+  .sub-tabs label.on{background:#fff; color:var(--accent); box-shadow:0 1px 4px rgba(0,0,0,.10);}
   .sub-grid{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
   .sub-grid .full{grid-column:1 / -1;}
   .sub-field label{display:block; font-size:12px; font-weight:600; color:var(--ink-soft); margin-bottom:6px;}

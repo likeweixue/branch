@@ -15,6 +15,14 @@ $settings = zp_load_json(SETTINGS_FILE, zp_default_settings());
 $members  = zp_load_json(MEMBERS_FILE, []);
 $events   = zp_load_json(EVENTS_FILE, []);
 $isAdmin  = $cur && ($cur['role'] ?? '') === 'admin';
+$pageTree = zp_page_tree($settings);
+$treeCaps = zp_tree_capsule($settings, 'history.php', $pageTree);
+
+if ($pageTree) {
+    $events = array_values(array_filter($events, function ($e) use ($pageTree) {
+        return zp_in_tree($e, $pageTree);
+    }));
+}
 
 $byId = [];
 foreach ($members as $m) { $byId[$m['id']] = $m; }
@@ -66,9 +74,12 @@ $earliestYear = $yearList ? min($yearList) : 0;
       <span>共 <b><?= count($events) ?></b> 件大事</span>
       <?php if ($earliestYear): ?><span>最早 <b><?= $earliestYear ?></b> 年</span><?php endif; ?>
     </div>
-    <?php if ($isAdmin): ?>
-      <a class="zp-btn accent pg-hero-act" href="admin.php#history">记录</a>
-    <?php endif; ?>
+    <div class="pg-hero-actions">
+      <?= $treeCaps ?>
+      <?php if ($isAdmin): ?>
+        <a class="zp-btn accent pg-hero-act" href="admin.php#history">记录</a>
+      <?php endif; ?>
+    </div>
   </section>
 
   <?php if ($events): ?>

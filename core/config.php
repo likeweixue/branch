@@ -200,11 +200,12 @@ function zp_default_settings() {
         'menus' => [],            // 自定义前台菜单：[{id,label,url,target}]
         'nav_hidden' => [],       // 前台顶栏隐藏的内置菜单 key
         'nav_order' => [],        // 前台顶栏内置菜单顺序（key 数组）
-        'chronicle' => [          // 前台「族史」页（Markdown）
+        'chronicle' => [          // 前台「族史」页（Markdown，兼容旧版单套）
             'title' => '族史',
             'content' => '',
             'updated' => '',
         ],
+        'chronicle_sets' => [],   // 多套族史：[{id,title,tree,content,updated}]，tree=null 表示通用
         'zibei_view' => [         // 前台「字辈」页显示方式
             'size' => 'lg',       // sm / md / lg / xl
             'font' => 'serif',    // serif / kai / sans
@@ -346,6 +347,112 @@ function zp_tree_by_slug($settings, $slug) {
     $slug = preg_replace('/[^\w\-]/', '', (string) $slug);
     foreach (zp_trees($settings) as $t) {
         if ($t['slug'] === $slug) return $t;
+    }
+    return null;
+}
+
+/** 前台可切换的族谱（只取启用的） */
+function zp_enabled_trees($settings) {
+    return array_values(array_filter(zp_trees($settings), function ($t) {
+        return !empty($t['enabled']);
+    }));
+}
+
+/** 当前页面所选族谱：?tree=slug；无参数优先主谱，没有主谱则落到第一张启用谱 */
+function zp_page_tree($settings) {
+    $trees = zp_enabled_trees($settings);
+    if (!$trees) return null;
+    $slug = preg_replace('/[^\w\-]/', '', (string) ($_GET['tree'] ?? ''));
+    foreach ($trees as $t) {
+        if ($t['slug'] === $slug) return $t;
+    }
+    foreach ($trees as $t) {
+        if ($t['slug'] === '') return $t;
+    }
+    return $trees[0];
+}
+
+/** 记录所属族谱（空字符串 = 主谱） */
+function zp_record_tree($row) {
+    return is_array($row) ? (string) ($row['tree_id'] ?? '') : '';
+}
+
+/** 记录是否属于指定族谱；$tree 为 null 时不过滤 */
+function zp_in_tree($row, $tree) {
+    if (!$tree) return true;
+    return zp_record_tree($row) === (string) $tree['slug'];
+}
+
+/** 族谱切换链接：主谱不带 tree 参数 */
+function zp_tree_href($page, $slug, array $extra = []) {
+    $q = $extra;
+    if ((string) $slug !== '') $q['tree'] = $slug;
+    else unset($q['tree']);
+    $qs = http_build_query($q);
+    return $page . ($qs !== '' ? '?' . $qs : '');
+}
+
+/** 前台家族切换胶囊 HTML；没有启用族谱时返回空串 */
+function zp_tree_capsule($settings, $page, $current, array $extra = [], $title = '切换家族') {
+    $trees = zp_enabled_trees($settings);
+    if (!$trees) return '';
+    $cur = $current ? (string) $current['slug'] : '';
+    $h = '<div class="zp-capsule is-collapsed zb-switch page-tree-caps" id="pageTreeCaps" title="' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . '">';
+    foreach ($trees as $t) {
+        $cls = $t['slug'] === $cur ? 'on' : '';
+        $h .= '<a class="' . $cls . '" href="' . htmlspecialchars(zp_tree_href($page, $t['slug'], $extra), ENT_QUOTES, 'UTF-8') . '">'
+            . htmlspecialchars($t['name'], ENT_QUOTES, 'UTF-8') . '</a>';
+    }
+    return $h . '</div>';
+}
+
+/**
+ * 族史套数：每套可绑定一个家族（tree 为 slug；null = 通用/未绑定）
+ * 兼容旧版 settings.chronicle 单套数据。
+ */
+function zp_chronicle_sets($settings) {
+    $sets = $settings['chronicle_sets'] ?? null;
+    $out = [];
+    if (is_array($sets)) {
+        foreach ($sets as $i => $s) {
+            if (!is_array($s)) continue;
+            $id = preg_replace('/[^\w\-]/', '', (string) ($s['id'] ?? ''));
+            if ($id === '') $id = 'ch' . ($i + 1);
+            $title = trim((string) ($s['title'] ?? ''));
+            $out[] = [
+                'id'      => $id,
+                'title'   => $title !== '' ? $title : '族史',
+                'tree'    => array_key_exists('tree', $s) && $s['tree'] !== null ? (string) $s['tree'] : null,
+                'content' => (string) ($s['content'] ?? ''),
+                'updated' => (string) ($s['updated'] ?? ''),
+            ];
+        }
+    }
+    if ($out) return $out;
+
+    $ch = is_array($settings['chronicle'] ?? null) ? $settings['chronicle'] : [];
+    if (trim((string) ($ch['content'] ?? '')) === '' && trim((string) ($ch['title'] ?? '')) === '') return [];
+    $main = zp_main_tree($settings);
+    return [[
+        'id'      => 'ch_main',
+        'title'   => trim((string) ($ch['title'] ?? '')) ?: '族史',
+        'tree'    => $main ? '' : null,
+        'content' => (string) ($ch['content'] ?? ''),
+        'updated' => (string) ($ch['updated'] ?? ''),
+    ]];
+}
+
+/** 取某族谱对应的族史：优先绑定该族的，其次通用未绑定的 */
+function zp_chronicle_for($settings, $slug = null) {
+    $sets = zp_chronicle_sets($settings);
+    if (!$sets) return null;
+    if ($slug === null) return $sets[0];
+    $slug = (string) $slug;
+    foreach ($sets as $s) {
+        if ($s['tree'] !== null && $s['tree'] === $slug) return $s;
+    }
+    foreach ($sets as $s) {
+        if ($s['tree'] === null) return $s;
     }
     return null;
 }

@@ -48,6 +48,42 @@ function zp_opt($ms, $sel, $withNone) {
     }
     return $h;
 }
+
+/** 家族下拉：空值 = 主谱，其余为各族谱 slug */
+function zp_tree_options($settings, $selected = '') {
+    $main = zp_main_tree($settings);
+    $label = $main ? $main['name'] : '主谱';
+    $h = '<option value=""' . ($selected === '' ? ' selected' : '') . '>' . htmlspecialchars($label) . '</option>';
+    foreach (zp_trees($settings) as $t) {
+        if ($t['slug'] === '') continue;
+        $h .= '<option value="' . htmlspecialchars($t['slug']) . '"'
+            . ($selected === $t['slug'] ? ' selected' : '') . '>' . htmlspecialchars($t['name']) . '</option>';
+    }
+    return $h;
+}
+
+/** 族史 Markdown 编辑块（多套族史共用） */
+function zp_ch_editor_html($content = '') {
+    return '<div class="ch-editor">'
+        . '<div class="ch-toolbar">'
+        . '<button type="button" data-md="h2" title="二级标题">H2</button>'
+        . '<button type="button" data-md="bold" title="粗体"><b>B</b></button>'
+        . '<button type="button" data-md="italic" title="斜体"><i>I</i></button>'
+        . '<button type="button" data-md="ul" title="无序列表">列表</button>'
+        . '<button type="button" data-md="ol" title="有序列表">1.</button>'
+        . '<button type="button" data-md="quote" title="引用">引用</button>'
+        . '<button type="button" data-md="link" title="链接">链接</button>'
+        . '<button type="button" data-md="hr" title="分隔线">分隔线</button>'
+        . '<span class="ch-tool-sp"></span>'
+        . '<button type="button" class="ch-mode on ch-edit-btn">编辑</button>'
+        . '<button type="button" class="ch-mode ch-prev-btn">预览</button>'
+        . '</div>'
+        . '<div class="ch-editwrap">'
+        . '<textarea class="ch-set-content" spellcheck="false" placeholder="## 小标题&#10;&#10;在这里写下家族的故事……">' . htmlspecialchars($content) . '</textarea>'
+        . '<div class="ch-preview ch-doc" hidden></div>'
+        . '</div></div>';
+}
+
 /** 截断文本（兼容未装 mbstring） */
 function zp_trunc($s, $n = 46) {
     $s = trim((string) $s);
@@ -205,6 +241,11 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   .ad-sub-body{display:none;padding:0 14px 14px;background:var(--bg);}
   .ad-sub.open .ad-sub-body{display:block;}
   .ad-sub.open .ad-sub-sum i{color:var(--muted);}
+  /* 按家族折叠的分组表格 */
+  .tree-group .ad-sub-body{padding-top:10px;}
+  .tree-group .ad-t{background:#fff;}
+  .tree-group .ad-sub-sum span{order:2;}
+  .tree-group .ad-sub-sum i{order:3;}
   .ad-sub-head{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px;font-size:14px;}
   .ad-sub-note{margin:0 0 10px;font-size:12px;color:var(--ink-soft);background:#fff;border-left:2px solid var(--accent);
     padding:8px 10px;border-radius:0 6px 6px 0;line-height:1.7;white-space:pre-wrap;}
@@ -257,9 +298,9 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   .ch-toolbar button:hover{color:var(--accent);}
   .ch-toolbar .ch-tool-sp{flex:1;}
   .ch-toolbar .ch-mode.on{background:var(--accent);color:#fff;box-shadow:none;}
-  #ch_content{display:block;width:100%;min-height:420px;border:0;resize:vertical;padding:16px 18px;font-family:var(--mono);font-size:13px;line-height:1.9;color:var(--ink);outline:none;}
+  .ch-set-content{display:block;width:100%;min-height:320px;border:0;resize:vertical;padding:16px 18px;font-family:var(--mono);font-size:13px;line-height:1.9;color:var(--ink);outline:none;}
   .ch-preview{padding:20px 22px;min-height:420px;overflow:auto;}
-  .ch-preview[hidden],#ch_content[hidden]{display:none;}
+  .ch-preview[hidden],.ch-set-content[hidden]{display:none;}
   .ch-doc{font-size:14.5px;line-height:2;color:var(--ink);}
   .ch-doc h1,.ch-doc h2,.ch-doc h3,.ch-doc h4{font-family:var(--din);letter-spacing:.02em;line-height:1.5;margin:1.4em 0 .6em;}
   .ch-doc h1{font-size:24px;}
@@ -509,31 +550,73 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
   </section>
 
   <!-- 族史 -->
-  <?php $chAdmin = is_array($settings['chronicle'] ?? null) ? $settings['chronicle'] : []; ?>
+  <?php $chSets = zp_chronicle_sets($settings); ?>
   <section class="ad-panel" id="tab-chronicle">
     <h2>族史</h2>
     <p class="ad-muted" style="line-height:1.8">记家族源流、祖坟与支脉轶事，前台「族史」页会按这里的 Markdown 排版显示。<br>
       支持：<code># 标题</code>、<code>- 列表</code>、<code>1. 列表</code>、<code>&gt; 引用</code>、<code>**粗体**</code>、<code>*斜体*</code>、<code>[文字](链接)</code>、<code>---</code> 分隔线。</p>
-    <div class="ad-row"><label>标题</label><input id="ch_title" type="text" maxlength="60" value="<?= htmlspecialchars($chAdmin['title'] ?? '族史') ?>" placeholder="如 刘氏祖宗族谱"></div>
-    <div class="ch-editor">
-      <div class="ch-toolbar" id="chToolbar">
-        <button type="button" data-md="h2" title="二级标题">H2</button>
-        <button type="button" data-md="bold" title="粗体"><b>B</b></button>
-        <button type="button" data-md="italic" title="斜体"><i>I</i></button>
-        <button type="button" data-md="ul" title="无序列表">列表</button>
-        <button type="button" data-md="ol" title="有序列表">1.</button>
-        <button type="button" data-md="quote" title="引用">引用</button>
-        <button type="button" data-md="link" title="链接">链接</button>
-        <button type="button" data-md="hr" title="分隔线">分隔线</button>
-        <span class="ch-tool-sp"></span>
-        <button type="button" class="ch-mode on" id="chEditBtn">编辑</button>
-        <button type="button" class="ch-mode" id="chPreviewBtn">预览</button>
-      </div>
-      <div class="ch-editwrap">
-        <textarea id="ch_content" spellcheck="false" placeholder="## 小标题&#10;&#10;在这里写下家族的故事……"><?= htmlspecialchars($chAdmin['content'] ?? '') ?></textarea>
-        <div id="ch_preview" class="ch-preview ch-doc" hidden></div>
-      </div>
+    <p class="ad-muted">可以给每个家族各写一套族史，前台「族史」页按家族切换显示；不绑定家族的作为通用内容。</p>
+    <div class="zb-sets" id="chSets">
+      <?php if (!$chSets): ?><p class="ad-muted">还没有族史，点下面「添加族史」开始写。</p><?php endif; ?>
+      <?php foreach ($chSets as $s):
+        $bindName = '通用（不绑定家族）';
+        if ($s['tree'] !== null) {
+          $bindName = $s['tree'] === '' ? ($main_tree['name'] ?? '主谱') : (zp_tree_by_slug($settings, $s['tree'])['name'] ?? '家族已删除');
+        }
+      ?>
+        <div class="ad-sub zb-set ch-set" data-id="<?= htmlspecialchars($s['id']) ?>">
+          <button type="button" class="ad-sub-sum ch-set-sum">
+            <b class="ch-sum-name"><?= htmlspecialchars($s['title']) ?></b>
+            <span class="ch-sum-meta">绑定 <?= htmlspecialchars($bindName) ?><?= $s['updated'] !== '' ? ' · ' . htmlspecialchars($s['updated']) : '' ?></span>
+            <i>展开</i>
+          </button>
+          <div class="ad-sub-body">
+            <div class="ad-row"><label>标题</label><input class="ch-set-title" type="text" maxlength="60" value="<?= htmlspecialchars($s['title']) ?>" placeholder="如 刘氏祖宗族谱"></div>
+            <div class="ad-row"><label>绑定家族</label>
+              <select class="ch-set-tree">
+                <option value="__none"<?= $s['tree'] === null ? ' selected' : '' ?>>通用（不绑定家族）</option>
+                <?php foreach ($all_trees as $t): ?>
+                  <option value="<?= htmlspecialchars($t['slug']) ?>"<?= $s['tree'] !== null && $s['tree'] === $t['slug'] ? ' selected' : '' ?>><?= htmlspecialchars($t['name']) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+            <?= zp_ch_editor_html($s['content']) ?>
+            <div class="zb-set-foot">
+              <span class="ad-muted ch-set-updated"><?= $s['updated'] !== '' ? '最后更新 ' . htmlspecialchars($s['updated']) : '' ?></span>
+              <button type="button" class="zb-set-del ch-set-del">删除</button>
+            </div>
+          </div>
+        </div>
+      <?php endforeach; ?>
     </div>
+    <div class="ad-row"><button type="button" class="zp-btn ghost" id="chAddSet">＋ 添加族史</button></div>
+
+    <template id="chSetTpl">
+      <div class="ad-sub zb-set ch-set" data-id="">
+        <button type="button" class="ad-sub-sum ch-set-sum">
+          <b class="ch-sum-name">新族史</b>
+          <span class="ch-sum-meta">绑定 通用（不绑定家族）</span>
+          <i>收起</i>
+        </button>
+        <div class="ad-sub-body">
+          <div class="ad-row"><label>标题</label><input class="ch-set-title" type="text" maxlength="60" value="族史" placeholder="如 刘氏祖宗族谱"></div>
+          <div class="ad-row"><label>绑定家族</label>
+            <select class="ch-set-tree">
+              <option value="__none" selected>通用（不绑定家族）</option>
+              <?php foreach ($all_trees as $t): ?>
+                <option value="<?= htmlspecialchars($t['slug']) ?>"><?= htmlspecialchars($t['name']) ?></option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+          <?= zp_ch_editor_html('') ?>
+          <div class="zb-set-foot">
+            <span class="ad-muted ch-set-updated"></span>
+            <button type="button" class="zb-set-del ch-set-del">删除</button>
+          </div>
+        </div>
+      </div>
+    </template>
+
     <div class="ad-row" style="justify-content:flex-end"><button class="zp-btn accent" id="chSave">保存</button></div>
   </section>
 
@@ -560,6 +643,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
     <div class="ad-form" id="adLandForm" style="display:none">
       <input type="hidden" id="ld_id">
       <div><label>地块名称 *</label><input id="ld_name" type="text" placeholder="如 屋后坡地、大坵田"></div>
+      <div><label>所属家族</label><select id="ld_tree"><?= zp_tree_options($settings) ?></select></div>
       <div><label>状态</label><select id="ld_status"><?php foreach (zp_land_status() as $s): ?><option value="<?= zp_h($s) ?>"><?= zp_h($s) ?></option><?php endforeach; ?></select></div>
       <div><label>面积</label><input id="ld_area" type="text" placeholder="如 2.3"></div>
       <div><label>单位</label><input id="ld_unit" type="text" value="亩" placeholder="亩 / 分 / 平方米"></div>
@@ -587,9 +671,9 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
       </div>
     </div>
 
-    <table class="ad-t">
+    <div id="ldList"><table class="ad-t">
       <thead><tr><th>名称</th><th>面积</th><th>位置</th><th>状态</th><th>归属</th><th>流转</th><th>操作</th></tr></thead>
-      <tbody id="ldList"><?php foreach ($lands_local as $l):
+      <tbody><?php foreach ($lands_local as $l):
         $own = [];
         foreach ((array) ($l['owner_ids'] ?? []) as $mid) { $n = zp_name($members, $mid); if ($n !== '—') $own[] = $n; }
         $hn = count((array) ($l['history'] ?? []));
@@ -602,7 +686,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
         <td class="ad-muted"><?= $hn ?> 条</td>
         <td><span class="ad-act" data-ldedit="<?= zp_h($l['id']) ?>">编辑</span><span class="ad-act del" data-lddel="<?= zp_h($l['id']) ?>">删除</span></td>
       </tr><?php endforeach; ?></tbody>
-    </table>
+    </table></div>
   </section>
 
   <!-- 坟茔管理 -->
@@ -616,6 +700,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
       <input type="hidden" id="gv_id">
       <div><label>墓名 *（可留空，按安葬人生成）</label><input id="gv_name" type="text" placeholder="如 刘子隆墓"></div>
       <div><label>形制</label><select id="gv_type"><?php foreach (zp_grave_types() as $t): ?><option value="<?= zp_h($t) ?>"><?= zp_h($t) ?></option><?php endforeach; ?></select></div>
+      <div><label>所属家族</label><select id="gv_tree"><?= zp_tree_options($settings) ?></select></div>
       <div class="full"><label>安葬的家人（可多选，合葬就选多个）</label><div class="ad-chk" id="gv_members"></div></div>
       <div><label>小地名</label><input id="gv_place" type="text" placeholder="如 弄袍坳"></div>
       <div><label>朝向</label><input id="gv_facing" type="text" placeholder="如 坐北朝南"></div>
@@ -636,9 +721,9 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
       </div>
     </div>
 
-    <table class="ad-t">
+    <div id="gvList"><table class="ad-t">
       <thead><tr><th>墓名</th><th>安葬人</th><th>地名</th><th>坐标</th><th>祭扫</th><th>操作</th></tr></thead>
-      <tbody id="gvList"><?php foreach ($graves_local as $g):
+      <tbody><?php foreach ($graves_local as $g):
         $who = [];
         foreach ((array) ($g['member_ids'] ?? []) as $mid) { $n = zp_name($members, $mid); if ($n !== '—') $who[] = $n; }
         $geo = ($g['lat'] !== null && $g['lng'] !== null) ? number_format((float) $g['lat'], 4, '.', '') . ', ' . number_format((float) $g['lng'], 4, '.', '') : '—';
@@ -650,7 +735,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
         <td><?= trim((string) ($g['visited'] ?? '')) !== '' ? zp_h($g['visited']) : '—' ?></td>
         <td><span class="ad-act" data-gvedit="<?= zp_h($g['id']) ?>">编辑</span><span class="ad-act del" data-gvdel="<?= zp_h($g['id']) ?>">删除</span></td>
       </tr><?php endforeach; ?></tbody>
-    </table>
+    </table></div>
   </section>
 
   <!-- 用户管理 -->
@@ -706,6 +791,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
         <input type="hidden" id="gb_id">
         <div><label>礼簿名称 *</label><input id="gb_name" placeholder="如：2026 婚礼 · 收礼"></div>
         <div><label>类型</label><select id="gb_type"><option value="in">收礼</option><option value="out">送礼</option></select></div>
+        <div><label>所属家族</label><select id="gb_tree"><?= zp_tree_options($settings) ?></select></div>
         <div class="full"><label>备注</label><input id="gb_note" placeholder="可留空"></div>
         <div class="full" style="display:flex;gap:10px;justify-content:flex-end">
           <button class="zp-btn ghost" id="gbCancel">取消</button>
@@ -751,6 +837,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
     <div class="ad-form" id="adQuoteForm" style="display:none">
       <input type="hidden" id="q_id">
       <div><label>讲述人（选家族成员）</label><select id="q_member"><?= zp_opt($members, '', true) ?></select></div>
+      <div><label>所属家族</label><select id="q_tree"><?= zp_tree_options($settings) ?></select></div>
       <div><label>称谓 / 身份</label><input id="q_relation" type="text" placeholder="如 祖父、父亲、外祖母"></div>
       <div><label>姓名（未选成员时手填）</label><input id="q_speaker" type="text" placeholder="如 麻家爷爷"></div>
       <div><label>年份（可空）</label><input id="q_year" type="text" placeholder="如 1998 或 1990 年代"></div>
@@ -761,9 +848,9 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
         <button class="zp-btn accent" id="qSave">保存</button>
       </div>
     </div>
-    <table class="ad-t">
+    <div id="qList"><table class="ad-t">
       <thead><tr><th>讲述人</th><th>内容</th><th>场合 / 年份</th><th>操作</th></tr></thead>
-      <tbody id="qList"><?php foreach ($quotes_local as $q):
+      <tbody><?php foreach ($quotes_local as $q):
         $sp = !empty($q['member_id']) ? zp_name($members, $q['member_id']) : (trim($q['speaker'] ?? '') ?: '佚名');
         $meta = array_filter([trim($q['context'] ?? ''), trim($q['year'] ?? '')]);
       ?><tr>
@@ -772,7 +859,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
         <td><?= $meta ? zp_h(implode(' · ', $meta)) : '—' ?></td>
         <td><span class="ad-act" data-qedit="<?= zp_h($q['id']) ?>">编辑</span><span class="ad-act del" data-qdel="<?= zp_h($q['id']) ?>">删除</span></td>
       </tr><?php endforeach; ?></tbody>
-    </table>
+    </table></div>
   </section>
 
   <!-- 历史管理 -->
@@ -785,6 +872,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
       <input type="hidden" id="ev_id">
       <div><label>年代 / 日期</label><input id="ev_date" type="text" placeholder="如 1949、1985-03、1980 年代"></div>
       <div><label>分类</label><input id="ev_cat" type="text" list="evCats" placeholder="如 迁徙"><datalist id="evCats"><?php foreach (zp_event_categories() as $c): ?><option value="<?= zp_h($c) ?>"><?php endforeach; ?></datalist></div>
+      <div><label>所属家族</label><select id="ev_tree"><?= zp_tree_options($settings) ?></select></div>
       <div class="full"><label>标题 *</label><input id="ev_title" type="text" placeholder="如 祖父自外地迁居本地"></div>
       <div class="full"><label>经过 / 说明</label><textarea id="ev_text" placeholder="时间、地点、人物、经过…"></textarea></div>
       <div class="full"><label>关联成员（可多选）</label><div class="ad-chk" id="ev_members"></div></div>
@@ -793,9 +881,9 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
         <button class="zp-btn accent" id="evSave">保存</button>
       </div>
     </div>
-    <table class="ad-t">
+    <div id="evList"><table class="ad-t">
       <thead><tr><th>年代</th><th>标题</th><th>分类</th><th>关联成员</th><th>操作</th></tr></thead>
-      <tbody id="evList"><?php foreach ($events_local as $ev):
+      <tbody><?php foreach ($events_local as $ev):
         $memNames = [];
         foreach ((array) ($ev['member_ids'] ?? []) as $mid) {
             if ($mid && zp_name($members, $mid) !== '—') $memNames[] = zp_name($members, $mid);
@@ -807,7 +895,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
         <td><?= $memNames ? zp_h(implode('、', $memNames)) : '—' ?></td>
         <td><span class="ad-act" data-evedit="<?= zp_h($ev['id']) ?>">编辑</span><span class="ad-act del" data-evdel="<?= zp_h($ev['id']) ?>">删除</span></td>
       </tr><?php endforeach; ?></tbody>
-    </table>
+    </table></div>
   </section>
 
   <!-- 相册管理 -->
@@ -828,6 +916,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
         </div>
       </div>
       <div><label>标题</label><input id="ph_title" type="text" placeholder="如 1985 年春节全家福"></div>
+      <div><label>所属家族</label><select id="ph_tree"><?= zp_tree_options($settings) ?></select></div>
       <div><label>拍摄时间（可空）</label><input id="ph_date" type="text" placeholder="如 1985 或 1985-02"></div>
       <div><label>地点（可空）</label><input id="ph_place" type="text" placeholder="如 老宅门前"></div>
       <div class="full"><label>照片里的人（可多选）</label><div class="ad-chk" id="ph_members"></div></div>
@@ -837,9 +926,9 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
         <button class="zp-btn accent" id="phSave">保存</button>
       </div>
     </div>
-    <table class="ad-t">
+    <div id="phList"><table class="ad-t">
       <thead><tr><th>照片</th><th>标题</th><th>时间</th><th>地点</th><th>人物</th><th>操作</th></tr></thead>
-      <tbody id="phList"><?php foreach ($photos_local as $ph):
+      <tbody><?php foreach ($photos_local as $ph):
         $who = [];
         foreach ((array) ($ph['member_ids'] ?? []) as $mid) {
             $n = zp_name($members, $mid);
@@ -853,7 +942,7 @@ function zp_ava_html($m, $cls = 'ad-thumb') {
         <td><?= $who ? zp_h(implode('、', $who)) : '—' ?></td>
         <td><span class="ad-act" data-phedit="<?= zp_h($ph['id']) ?>">编辑</span><span class="ad-act del" data-phdel="<?= zp_h($ph['id']) ?>">删除</span></td>
       </tr><?php endforeach; ?></tbody>
-    </table>
+    </table></div>
   </section>
 
   <!-- 设置 -->

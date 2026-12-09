@@ -14,11 +14,14 @@ $cur      = zp_current_user();
 $settings = zp_load_json(SETTINGS_FILE, zp_default_settings());
 $isAdmin  = $cur && ($cur['role'] ?? '') === 'admin';
 
-$ch      = is_array($settings['chronicle'] ?? null) ? $settings['chronicle'] : [];
+$pageTree = zp_page_tree($settings);
+$ch      = zp_chronicle_for($settings, $pageTree ? $pageTree['slug'] : null);
+$ch      = is_array($ch) ? $ch : [];
 $title   = trim((string) ($ch['title'] ?? '')) ?: '族史';
 $content = (string) ($ch['content'] ?? '');
 $updated = (string) ($ch['updated'] ?? '');
 $html    = trim($content) !== '' ? zp_md($content) : '';
+$treeCaps = zp_tree_capsule($settings, 'chronicle.php', $pageTree);
 ?>
 <!doctype html>
 <html lang="zh-CN">
@@ -43,6 +46,7 @@ $html    = trim($content) !== '' ? zp_md($content) : '';
       <span>标记 <b>Markdown</b></span>
     </div>
     <div class="pg-hero-actions">
+      <?= $treeCaps ?>
       <?php if ($isAdmin): ?>
         <a class="zp-btn accent pg-hero-act" href="admin.php#chronicle">编辑</a>
       <?php endif; ?>

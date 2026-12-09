@@ -66,6 +66,59 @@
     var t = ts.filter(function (x) { return x.slug === slug || x.id === slug; })[0];
     return t ? t.name : '—';
   }
+  /* ---------- 按家族分组（后台各列表共用） ---------- */
+  function treeSlugOf(row) { return (row && row.tree_id) || ''; }
+  function treeLabel(slug) {
+    slug = slug || '';
+    if (!slug) return treeName('');
+    var n = treeName(slug);
+    return n === '—' ? slug : n;
+  }
+  function groupByTree(rows) {
+    var order = [], map = {};
+    function push(slug) { if (!map[slug]) { map[slug] = []; order.push(slug); } }
+    push('');
+    ((STATE.settings && STATE.settings.trees) || []).forEach(function (t) { push(t.slug || ''); });
+    (rows || []).forEach(function (r) { var s = treeSlugOf(r); push(s); map[s].push(r); });
+    var out = [];
+    order.forEach(function (s) {
+      if (!map[s] || !map[s].length) return;
+      out.push({ slug: s, name: treeLabel(s), rows: map[s] });
+    });
+    return out;
+  }
+  function groupedHtml(rows, heads, rowFn, emptyText) {
+    if (!rows || !rows.length) return '<p class="ad-muted" style="padding:12px 0">' + (emptyText || '还没有记录') + '</p>';
+    return groupByTree(rows).map(function (g) {
+      return '<div class="ad-sub tree-group">' +
+        '<button type="button" class="ad-sub-sum">' +
+          '<b>' + esc(g.name) + '</b><span>' + g.rows.length + ' 条</span><i>展开</i>' +
+        '</button>' +
+        '<div class="ad-sub-body"><table class="ad-t"><thead><tr>' +
+          heads.map(function (h) { return '<th>' + h + '</th>'; }).join('') +
+        '</tr></thead><tbody>' + g.rows.map(rowFn).join('') + '</tbody></table></div>' +
+      '</div>';
+    }).join('');
+  }
+  function groupedCards(rows, cardFn) {
+    if (!rows || !rows.length) return '<p class="ad-muted" style="padding:12px 0">还没有记录</p>';
+    return groupByTree(rows).map(function (g) {
+      return '<div class="ad-sub tree-group">' +
+        '<button type="button" class="ad-sub-sum">' +
+          '<b>' + esc(g.name) + '</b><span>' + g.rows.length + ' 本</span><i>展开</i>' +
+        '</button>' +
+        '<div class="ad-sub-body">' + g.rows.map(cardFn).join('') + '</div>' +
+      '</div>';
+    }).join('');
+  }
+  document.addEventListener('click', function (e) {
+    var sum = e.target.closest ? e.target.closest('.tree-group > .ad-sub-sum') : null;
+    if (!sum) return;
+    var card = sum.parentElement;
+    card.classList.toggle('open');
+    var tip = sum.querySelector('i');
+    if (tip) tip.textContent = card.classList.contains('open') ? '收起' : '展开';
+  });
 
   /* ---------- 通用：图片预览（头像 / 相册链接） ---------- */
   function avaCell(url, name) {
@@ -347,71 +400,150 @@
     api('save_settings', data, function (r) { if (r.ok) { toast('已保存'); loadAll(); } else toast(r.msg || '保存失败'); });
   });
 
-  /* ---------- 族史（Markdown 编辑 + 预览） ---------- */
+  /* ---------- 族史（多套 · Markdown 编辑 + 预览） ---------- */
   (function () {
-    var ta = document.getElementById('ch_content');
-    if (!ta) return;
-    var prev = document.getElementById('ch_preview');
-    var editBtn = document.getElementById('chEditBtn');
-    var prevBtn = document.getElementById('chPreviewBtn');
-    var titleEl = document.getElementById('ch_title');
-    var toolbar = document.getElementById('chToolbar');
+    var box = document.getElementById('chSets');
+    var tpl = document.getElementById('chSetTpl');
+    if (!box) return;
 
     function lineStart(s, pos) { return s.lastIndexOf('\n', pos - 1) + 1; }
-    function refreshPreview() {
+    function syncCard(card) {
+      var titleEl = card.querySelector('.ch-set-title');
+      var sel = card.querySelector('.ch-set-tree');
+      var ta = card.querySelector('.ch-set-content');
+      var nameEl = card.querySelector('.ch-sum-name');
+      var metaEl = card.querySelector('.ch-sum-meta');
+      if (nameEl) nameEl.textContent = (titleEl.value.trim() || '未命名族史');
+      var bindName = sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex].text : '';
+      if (metaEl) metaEl.textContent = '绑定 ' + bindName + ' · ' + (ta.value || '').length + ' 字';
+    }
+    function refreshPreview(card) {
+      var ta = card.querySelector('.ch-set-content');
+      var prev = card.querySelector('.ch-preview');
       api('preview_md', { content: ta.value }, function (r) {
         prev.innerHTML = r && r.ok ? (r.html || '<p class="ad-muted">（还没有内容）</p>') : '<p class="ad-muted">预览失败</p>';
       });
     }
-    function showPreview(on) {
+    function showPreview(card, on) {
+      var ta = card.querySelector('.ch-set-content');
+      var prev = card.querySelector('.ch-preview');
+      var editBtn = card.querySelector('.ch-edit-btn');
+      var prevBtn = card.querySelector('.ch-prev-btn');
       prev.hidden = !on;
       ta.hidden = on;
-      prevBtn.classList.toggle('on', on);
-      editBtn.classList.toggle('on', !on);
-      if (on) refreshPreview();
+      if (prevBtn) prevBtn.classList.toggle('on', on);
+      if (editBtn) editBtn.classList.toggle('on', !on);
+      if (on) refreshPreview(card);
     }
-    if (prevBtn) prevBtn.addEventListener('click', function () { showPreview(true); });
-    if (editBtn) editBtn.addEventListener('click', function () { showPreview(false); ta.focus(); });
-
-    if (toolbar) toolbar.addEventListener('click', function (e) {
-      var btn = e.target.closest ? e.target.closest('button[data-md]') : null;
-      if (!btn) return;
-      var type = btn.dataset.md;
-      if (type === 'hr') {
-        var s0 = ta.selectionStart, e0 = ta.selectionEnd;
-        ta.setRangeText('\n\n---\n\n', s0, e0, 'end');
-      } else if (type === 'h2' || type === 'ul' || type === 'ol' || type === 'quote') {
-        var pre = type === 'h2' ? '## ' : type === 'ul' ? '- ' : type === 'ol' ? '1. ' : '> ';
-        var start = ta.selectionStart;
-        var ls = lineStart(ta.value, start);
-        ta.value = ta.value.slice(0, ls) + pre + ta.value.slice(ls);
-        ta.selectionStart = ta.selectionEnd = start + pre.length;
-      } else {
-        var map = {
-          bold: ['**', '**', '粗体'],
-          italic: ['*', '*', '斜体'],
-          link: ['[', '](https://)', '链接文字']
-        };
-        var m = map[type];
-        if (!m) return;
-        var a = ta.selectionStart, b = ta.selectionEnd;
-        var sel = ta.value.slice(a, b) || m[2];
-        var txt = m[0] + sel + m[1];
-        ta.setRangeText(txt, a, b, 'end');
+    function openCard(card) {
+      card.classList.add('open');
+      var tip = card.querySelector('.ch-set-sum i');
+      if (tip) tip.textContent = '收起';
+    }
+    function addCard(data, focus) {
+      var wrap = document.createElement('div');
+      wrap.innerHTML = tpl ? tpl.innerHTML.trim() : '';
+      var card = wrap.firstElementChild;
+      if (!card) return;
+      var empty = box.querySelector('p.ad-muted');
+      if (empty) empty.remove();
+      card.dataset.id = (data && data.id) || ('ch' + Date.now());
+      card.querySelector('.ch-set-title').value = (data && data.title) || '族史';
+      var sel = card.querySelector('.ch-set-tree');
+      var tree = data && Object.prototype.hasOwnProperty.call(data, 'tree') && data.tree !== null ? String(data.tree) : '__none';
+      sel.value = tree;
+      if (sel.selectedIndex < 0) sel.value = '__none';
+      card.querySelector('.ch-set-content').value = (data && data.content) || '';
+      card.querySelector('.ch-set-updated').textContent = data && data.updated ? '最后更新 ' + data.updated : '';
+      syncCard(card);
+      box.appendChild(card);
+      if (focus) {
+        openCard(card);
+        card.querySelector('.ch-set-title').focus();
+        card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
-      ta.focus();
-      if (!prev.hidden) refreshPreview();
+    }
+    box.addEventListener('click', function (e) {
+      if (!e.target.closest) return;
+      var sum = e.target.closest('.ch-set-sum');
+      if (sum) {
+        var card = sum.closest('.ch-set');
+        card.classList.toggle('open');
+        var tip = sum.querySelector('i');
+        if (tip) tip.textContent = card.classList.contains('open') ? '收起' : '展开';
+        return;
+      }
+      var del = e.target.closest('.ch-set-del');
+      if (del) {
+        var c0 = del.closest('.ch-set');
+        if (c0) c0.remove();
+        return;
+      }
+      var btn = e.target.closest('button[data-md]');
+      if (btn) {
+        var c1 = btn.closest('.ch-set');
+        var ta = c1.querySelector('.ch-set-content');
+        var type = btn.dataset.md;
+        if (type === 'hr') {
+          var s0 = ta.selectionStart, e0 = ta.selectionEnd;
+          ta.setRangeText('\n\n---\n\n', s0, e0, 'end');
+        } else if (type === 'h2' || type === 'ul' || type === 'ol' || type === 'quote') {
+          var pre = type === 'h2' ? '## ' : type === 'ul' ? '- ' : type === 'ol' ? '1. ' : '> ';
+          var start = ta.selectionStart;
+          var ls = lineStart(ta.value, start);
+          ta.value = ta.value.slice(0, ls) + pre + ta.value.slice(ls);
+          ta.selectionStart = ta.selectionEnd = start + pre.length;
+        } else {
+          var map = {
+            bold: ['**', '**', '粗体'],
+            italic: ['*', '*', '斜体'],
+            link: ['[', '](https://)', '链接文字']
+          };
+          var m = map[type];
+          if (!m) return;
+          var a = ta.selectionStart, b = ta.selectionEnd;
+          var sel = ta.value.slice(a, b) || m[2];
+          ta.setRangeText(m[0] + sel + m[1], a, b, 'end');
+        }
+        ta.focus();
+        if (!c1.querySelector('.ch-preview').hidden) refreshPreview(c1);
+        syncCard(c1);
+        return;
+      }
+      var eb = e.target.closest('.ch-edit-btn');
+      if (eb) {
+        var c2 = eb.closest('.ch-set');
+        showPreview(c2, false);
+        c2.querySelector('.ch-set-content').focus();
+        return;
+      }
+      var pb = e.target.closest('.ch-prev-btn');
+      if (pb) showPreview(pb.closest('.ch-set'), true);
     });
-
+    box.addEventListener('input', function (e) {
+      var card = e.target.closest ? e.target.closest('.ch-set') : null;
+      if (card) syncCard(card);
+    });
+    box.addEventListener('change', function (e) {
+      var card = e.target.closest ? e.target.closest('.ch-set') : null;
+      if (card) syncCard(card);
+    });
+    var addBtn = document.getElementById('chAddSet');
+    if (addBtn) addBtn.addEventListener('click', function () { addCard(null, true); });
     var saveBtn = document.getElementById('chSave');
     if (saveBtn) saveBtn.addEventListener('click', function () {
-      api('save_settings', {
-        chronicle: {
-          title: titleEl ? titleEl.value.trim() : '',
-          content: ta.value
-        }
-      }, function (r) {
-        if (r.ok) { toast('族史已保存'); loadAll(); } else toast(r.msg || '保存失败');
+      var sets = [];
+      box.querySelectorAll('.ch-set').forEach(function (card) {
+        sets.push({
+          id: card.dataset.id,
+          title: card.querySelector('.ch-set-title').value.trim(),
+          tree: card.querySelector('.ch-set-tree').value,
+          content: card.querySelector('.ch-set-content').value
+        });
+      });
+      api('save_settings', { chronicle_sets: sets }, function (r) {
+        if (r.ok) { toast('族史已保存'); setTimeout(function () { location.reload(); }, 400); }
+        else toast(r.msg || '保存失败');
       });
     });
   })();
@@ -783,17 +915,15 @@
   function renderQuotes() {
     var tb = document.getElementById('qList');
     if (!tb) return;
-    tb.innerHTML = '';
-    quotes.forEach(function (q) {
+    tb.innerHTML = groupedHtml(quotes, ['讲述人', '内容', '场合 / 年份', '操作'], function (q) {
       var meta = [q.context, q.year].filter(function (s) { return s && String(s).trim(); }).join(' · ') || '—';
-      var tr = document.createElement('tr');
-      tr.innerHTML =
+      return '<tr>' +
         '<td>' + esc(qSpeaker(q)) + (q.relation ? '<span class="ad-muted"> · ' + esc(q.relation) + '</span>' : '') + '</td>' +
         '<td>' + esc(cut(q.text, 40)) + '</td>' +
         '<td>' + esc(meta) + '</td>' +
-        '<td><span class="ad-act" data-qedit="' + q.id + '">编辑</span><span class="ad-act del" data-qdel="' + q.id + '">删除</span></td>';
-      tb.appendChild(tr);
-    });
+        '<td><span class="ad-act" data-qedit="' + q.id + '">编辑</span><span class="ad-act del" data-qdel="' + q.id + '">删除</span></td>' +
+      '</tr>';
+    }, '还没有语录');
     tb.querySelectorAll('[data-qedit]').forEach(function (e) {
       e.addEventListener('click', function () { openQuoteForm(e.dataset.qedit); });
     });
@@ -816,6 +946,7 @@
     var q = id ? quotes.filter(function (x) { return x.id === id; })[0] : null;
     document.getElementById('q_id').value = q ? q.id : '';
     document.getElementById('q_member').value = q && q.member_id ? q.member_id : '';
+    document.getElementById('q_tree').value = q ? (q.tree_id || '') : '';
     document.getElementById('q_relation').value = q ? (q.relation || '') : '';
     document.getElementById('q_speaker').value = q ? (q.speaker || '') : '';
     document.getElementById('q_year').value = q ? (q.year || '') : '';
@@ -829,6 +960,7 @@
   document.getElementById('qSave').addEventListener('click', function () {
     var data = {
       id: document.getElementById('q_id').value,
+      tree_id: document.getElementById('q_tree').value,
       member_id: document.getElementById('q_member').value || '',
       relation: document.getElementById('q_relation').value.trim(),
       speaker: document.getElementById('q_speaker').value.trim(),
@@ -859,18 +991,16 @@
   function renderEvents() {
     var tb = document.getElementById('evList');
     if (!tb) return;
-    tb.innerHTML = '';
-    events.forEach(function (ev) {
+    tb.innerHTML = groupedHtml(events, ['年代', '标题', '分类', '关联成员', '操作'], function (ev) {
       var mem = (ev.member_ids || []).map(function (id) { return byId(id) ? byId(id).name : null; }).filter(Boolean).join('、') || '—';
-      var tr = document.createElement('tr');
-      tr.innerHTML =
+      return '<tr>' +
         '<td>' + (String(ev.date || '').trim() ? esc(ev.date) : '待考') + '</td>' +
         '<td>' + esc(ev.title) + '</td>' +
         '<td>' + (String(ev.category || '').trim() ? esc(ev.category) : '—') + '</td>' +
         '<td>' + esc(mem) + '</td>' +
-        '<td><span class="ad-act" data-evedit="' + ev.id + '">编辑</span><span class="ad-act del" data-evdel="' + ev.id + '">删除</span></td>';
-      tb.appendChild(tr);
-    });
+        '<td><span class="ad-act" data-evedit="' + ev.id + '">编辑</span><span class="ad-act del" data-evdel="' + ev.id + '">删除</span></td>' +
+      '</tr>';
+    }, '还没有历史记录');
     tb.querySelectorAll('[data-evedit]').forEach(function (e) {
       e.addEventListener('click', function () { openEventForm(e.dataset.evedit); });
     });
@@ -893,6 +1023,7 @@
     document.getElementById('ev_id').value = ev ? ev.id : '';
     document.getElementById('ev_date').value = ev ? (ev.date || '') : '';
     document.getElementById('ev_cat').value = ev ? (ev.category || '') : '';
+    document.getElementById('ev_tree').value = ev ? (ev.tree_id || '') : '';
     document.getElementById('ev_title').value = ev ? (ev.title || '') : '';
     document.getElementById('ev_text').value = ev ? (ev.text || '') : '';
     fillEventMembers(ev ? (ev.member_ids || []) : []);
@@ -906,6 +1037,7 @@
     document.querySelectorAll('#ev_members input:checked').forEach(function (c) { ids.push(c.value); });
     var data = {
       id: document.getElementById('ev_id').value,
+      tree_id: document.getElementById('ev_tree').value,
       date: document.getElementById('ev_date').value.trim(),
       category: document.getElementById('ev_cat').value.trim(),
       title: document.getElementById('ev_title').value.trim(),
@@ -935,20 +1067,18 @@
   function renderPhotos() {
     var tb = document.getElementById('phList');
     if (!tb) return;
-    tb.innerHTML = '';
-    photos.forEach(function (ph) {
+    tb.innerHTML = groupedHtml(photos, ['照片', '标题', '时间', '地点', '人物', '操作'], function (ph) {
       var who = (ph.member_ids || []).map(function (id) { return byId(id) ? byId(id).name : null; }).filter(Boolean).join('、') || '—';
-      var tr = document.createElement('tr');
-      tr.innerHTML =
+      return '<tr>' +
         '<td>' + avaCell(ph.url, ph.title || '照').replace('ad-thumb', 'ad-thumb ad-thumb-wide') + '</td>' +
         '<td>' + (String(ph.title || '').trim() ? esc(ph.title) : '（未命名）') +
           (String(ph.note || '').trim() ? '<div class="ad-muted">' + esc(cut(ph.note, 26)) + '</div>' : '') + '</td>' +
         '<td>' + (String(ph.date || '').trim() ? esc(ph.date) : '待考') + '</td>' +
         '<td>' + (String(ph.place || '').trim() ? esc(ph.place) : '—') + '</td>' +
         '<td>' + esc(who) + '</td>' +
-        '<td><span class="ad-act" data-phedit="' + ph.id + '">编辑</span><span class="ad-act del" data-phdel="' + ph.id + '">删除</span></td>';
-      tb.appendChild(tr);
-    });
+        '<td><span class="ad-act" data-phedit="' + ph.id + '">编辑</span><span class="ad-act del" data-phdel="' + ph.id + '">删除</span></td>' +
+      '</tr>';
+    }, '还没有照片');
     tb.querySelectorAll('[data-phedit]').forEach(function (e) {
       e.addEventListener('click', function () { openPhotoForm(e.dataset.phedit); });
     });
@@ -971,6 +1101,7 @@
     document.getElementById('ph_id').value = ph ? ph.id : '';
     document.getElementById('ph_url').value = ph ? (ph.url || '') : '';
     document.getElementById('ph_title').value = ph ? (ph.title || '') : '';
+    document.getElementById('ph_tree').value = ph ? (ph.tree_id || '') : '';
     document.getElementById('ph_date').value = ph ? (ph.date || '') : '';
     document.getElementById('ph_place').value = ph ? (ph.place || '') : '';
     document.getElementById('ph_note').value = ph ? (ph.note || '') : '';
@@ -989,6 +1120,7 @@
     document.querySelectorAll('#ph_members input:checked').forEach(function (c) { ids.push(c.value); });
     var data = {
       id: document.getElementById('ph_id').value,
+      tree_id: document.getElementById('ph_tree').value,
       url: document.getElementById('ph_url').value.trim(),
       title: document.getElementById('ph_title').value.trim(),
       date: document.getElementById('ph_date').value.trim(),
@@ -1095,6 +1227,7 @@
     f.style.display = 'grid';
     document.getElementById('ld_id').value = l ? l.id : '';
     document.getElementById('ld_name').value = l ? (l.name || '') : '';
+    document.getElementById('ld_tree').value = l ? (l.tree_id || '') : '';
     document.getElementById('ld_status').value = l ? (l.status || '在册') : '在册';
     document.getElementById('ld_area').value = l ? (l.area || '') : '';
     document.getElementById('ld_unit').value = l ? (l.unit || '亩') : '亩';
@@ -1124,6 +1257,7 @@
     document.querySelectorAll('#ld_owners input:checked').forEach(function (c) { owners.push(c.value); });
     var data = {
       id: document.getElementById('ld_id').value,
+      tree_id: document.getElementById('ld_tree').value,
       name: document.getElementById('ld_name').value.trim(),
       status: document.getElementById('ld_status').value,
       area: document.getElementById('ld_area').value.trim(),
@@ -1149,20 +1283,18 @@
   function renderLands() {
     var tb = document.getElementById('ldList');
     if (!tb) return;
-    tb.innerHTML = '';
-    lands.forEach(function (l) {
+    tb.innerHTML = groupedHtml(lands, ['名称', '面积', '位置', '状态', '归属', '流转', '操作'], function (l) {
       var own = (l.owner_ids || []).map(nameOf).filter(function (n) { return n !== '—'; }).join('、') || '—';
-      var tr = document.createElement('tr');
-      tr.innerHTML =
+      return '<tr>' +
         '<td>' + esc(l.name) + '</td>' +
         '<td>' + (l.area ? esc(l.area + ' ' + (l.unit || '亩')) : '—') + '</td>' +
         '<td>' + (l.location ? esc(l.location) : '—') + '</td>' +
         '<td>' + esc(l.status || '在册') + '</td>' +
         '<td>' + esc(own) + '</td>' +
         '<td class="ad-muted">' + ((l.history || []).length) + ' 条</td>' +
-        '<td><span class="ad-act" data-ldedit="' + l.id + '">编辑</span><span class="ad-act del" data-lddel="' + l.id + '">删除</span></td>';
-      tb.appendChild(tr);
-    });
+        '<td><span class="ad-act" data-ldedit="' + l.id + '">编辑</span><span class="ad-act del" data-lddel="' + l.id + '">删除</span></td>' +
+      '</tr>';
+    }, '还没有土地记录');
     tb.querySelectorAll('[data-ldedit]').forEach(function (e) {
       e.addEventListener('click', function () { openLandForm(e.getAttribute('data-ldedit')); });
     });
@@ -1190,6 +1322,7 @@
     document.getElementById('gv_id').value = g ? g.id : '';
     document.getElementById('gv_name').value = g ? (g.name || '') : '';
     document.getElementById('gv_type').value = g ? (g.type || '土坟') : '土坟';
+    document.getElementById('gv_tree').value = g ? (g.tree_id || '') : '';
     document.getElementById('gv_place').value = g ? (g.place || '') : '';
     document.getElementById('gv_facing').value = g ? (g.facing || '') : '';
     document.getElementById('gv_address').value = g ? (g.address || '') : '';
@@ -1215,6 +1348,7 @@
     document.querySelectorAll('#gv_members input:checked').forEach(function (c) { who.push(c.value); });
     var data = {
       id: document.getElementById('gv_id').value,
+      tree_id: document.getElementById('gv_tree').value,
       name: document.getElementById('gv_name').value.trim(),
       type: document.getElementById('gv_type').value,
       place: document.getElementById('gv_place').value.trim(),
@@ -1241,20 +1375,18 @@
   function renderGraves() {
     var tb = document.getElementById('gvList');
     if (!tb) return;
-    tb.innerHTML = '';
-    graves.forEach(function (g) {
+    tb.innerHTML = groupedHtml(graves, ['墓名', '安葬人', '地名', '坐标', '祭扫', '操作'], function (g) {
       var who = (g.member_ids || []).map(nameOf).filter(function (n) { return n !== '—'; }).join('、') || '—';
       var geo = (g.lat != null && g.lng != null) ? (Number(g.lat).toFixed(4) + ', ' + Number(g.lng).toFixed(4)) : '—';
-      var tr = document.createElement('tr');
-      tr.innerHTML =
+      return '<tr>' +
         '<td>' + esc(g.name) + '</td>' +
         '<td>' + esc(who) + '</td>' +
         '<td>' + (g.place ? esc(g.place) : '—') + '</td>' +
         '<td class="ad-muted">' + geo + '</td>' +
         '<td>' + (g.visited ? esc(g.visited) : '—') + '</td>' +
-        '<td><span class="ad-act" data-gvedit="' + g.id + '">编辑</span><span class="ad-act del" data-gvdel="' + g.id + '">删除</span></td>';
-      tb.appendChild(tr);
-    });
+        '<td><span class="ad-act" data-gvedit="' + g.id + '">编辑</span><span class="ad-act del" data-gvdel="' + g.id + '">删除</span></td>' +
+      '</tr>';
+    }, '还没有坟茔记录');
     tb.querySelectorAll('[data-gvedit]').forEach(function (e) {
       e.addEventListener('click', function () { openGraveForm(e.getAttribute('data-gvedit')); });
     });
@@ -1314,31 +1446,29 @@
   function renderGiftBooks() {
     var box = document.getElementById('giftBooks');
     if (!box) return;
-    box.innerHTML = '';
-    if (!GIFTS.books.length) {
-      box.innerHTML = '<p class="ad-muted">还没有礼簿，点下面新建一本。</p>';
-      return;
-    }
-    GIFTS.books.forEach(function (b) {
+    box.innerHTML = groupedCards(GIFTS.books, function (b) {
       var n = GIFTS.entries.filter(function (e) { return e.book_id === b.id; }).length;
-      var row = document.createElement('div');
-      row.className = 'gift-book';
-      row.innerHTML = '<b>' + esc(b.name) + '</b>' +
+      return '<div class="gift-book">' +
+        '<b>' + esc(b.name) + '</b>' +
         '<span class="g-type ' + (b.type === 'out' ? 'out' : 'in') + '">' + (b.type === 'out' ? '送礼' : '收礼') + '</span>' +
         (b.note ? '<span class="ad-muted">' + esc(b.note) + '</span>' : '') +
         '<span class="g-n">' + n + ' 条</span>' +
         '<span class="ad-act" data-gedit="' + b.id + '">编辑</span>' +
-        '<span class="ad-act del" data-gdel="' + b.id + '">删除</span>';
-      row.querySelector('[data-gedit]').addEventListener('click', function () { openGiftBook(b.id); });
-      row.querySelector('[data-gdel]').addEventListener('click', function () {
+        '<span class="ad-act del" data-gdel="' + b.id + '">删除</span>' +
+      '</div>';
+    });
+    box.querySelectorAll('[data-gedit]').forEach(function (e) {
+      e.addEventListener('click', function () { openGiftBook(e.dataset.gedit); });
+    });
+    box.querySelectorAll('[data-gdel]').forEach(function (e) {
+      e.addEventListener('click', function () {
         ask({ message: '删除礼簿会连同里面的记录一起删除，确定？', okText: '删除' }, function (ok) {
           if (!ok) return;
-          api('delete_gift_book', { id: b.id }, function (r) {
+          api('delete_gift_book', { id: e.dataset.gdel }, function (r) {
             if (r.ok) { toast('礼簿已删除'); giftReload(); } else toast(r.msg || '删除失败');
           });
         });
       });
-      box.appendChild(row);
     });
     fillGeBooks();
   }
@@ -1386,6 +1516,7 @@
     document.getElementById('gb_id').value = b ? b.id : '';
     document.getElementById('gb_name').value = b ? b.name : '';
     document.getElementById('gb_type').value = b ? (b.type || 'in') : 'in';
+    document.getElementById('gb_tree').value = b ? (b.tree_id || '') : '';
     document.getElementById('gb_note').value = b ? (b.note || '') : '';
     document.getElementById('giftBookForm').style.display = 'grid';
   }
@@ -1421,6 +1552,7 @@
   if (gbSave) gbSave.addEventListener('click', function () {
     var data = {
       id: document.getElementById('gb_id').value,
+      tree_id: document.getElementById('gb_tree').value,
       name: document.getElementById('gb_name').value.trim(),
       type: document.getElementById('gb_type').value,
       note: document.getElementById('gb_note').value.trim()

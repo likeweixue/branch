@@ -20,6 +20,15 @@ if (!zp_gifts_viewable($settings)) {
 }
 $isAdmin = $cur && ($cur['role'] ?? '') === 'admin';
 $data    = zp_gifts_load();
+$pageTree = zp_page_tree($settings);
+$treeCaps = zp_tree_capsule($settings, 'gifts.php', $pageTree);
+
+// 只显示当前家族的礼簿；没有启用族谱时显示全部
+if ($pageTree) {
+    $data['books'] = array_values(array_filter($data['books'], function ($b) use ($pageTree) {
+        return zp_in_tree($b, $pageTree);
+    }));
+}
 
 $type  = ($_GET['type'] ?? 'in') === 'out' ? 'out' : 'in';
 $books = array_values(array_filter($data['books'], fn($b) => ($b['type'] ?? 'in') === $type));
@@ -86,12 +95,15 @@ foreach ($books as $b) { if ($b['id'] === $bookId) { $current = $b; break; } }
       <span>送礼 <b><?= $bookCount['out'] ?></b> 本</span>
       <span>当前礼簿 <b><?= count($entries) ?></b> 条</span>
     </div>
-    <?php if ($isAdmin): ?>
-      <a class="zp-btn accent pg-hero-act" href="admin.php#gifts">管理</a>
-    <?php endif; ?>
-    <?php if (!$isAdmin): ?>
-      <span class="pg-hero-act ad-muted" style="font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--muted)">只读</span>
-    <?php endif; ?>
+    <div class="pg-hero-actions">
+      <?= $treeCaps ?>
+      <?php if ($isAdmin): ?>
+        <a class="zp-btn accent pg-hero-act" href="admin.php#gifts">管理</a>
+      <?php endif; ?>
+      <?php if (!$isAdmin): ?>
+        <span class="pg-hero-act ad-muted" style="font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--muted)">只读</span>
+      <?php endif; ?>
+    </div>
   </section>
 
   <div class="gf-switch zp-capsule is-collapsed">

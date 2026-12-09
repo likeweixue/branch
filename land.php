@@ -16,6 +16,14 @@ $settings = zp_load_json(SETTINGS_FILE, zp_default_settings());
 $members  = zp_load_json(MEMBERS_FILE, []);
 $lands    = zp_load_json(LANDS_FILE, []);
 $isAdmin  = $cur && ($cur['role'] ?? '') === 'admin';
+$pageTree = zp_page_tree($settings);
+$treeCaps = zp_tree_capsule($settings, 'land.php', $pageTree);
+
+if ($pageTree) {
+    $lands = array_values(array_filter($lands, function ($l) use ($pageTree) {
+        return zp_in_tree($l, $pageTree);
+    }));
+}
 
 $byId = [];
 foreach ($members as $m) { $byId[$m['id']] = $m; }
@@ -90,7 +98,10 @@ $zp_land = ['lands' => $js, 'isAdmin' => $isAdmin];
       <span><b><?= $activeCount ?></b> 块在册</span>
       <?php if ($withCoord): ?><span><b><?= $withCoord ?></b> 块已标点</span><?php endif; ?>
     </div>
-    <?php if ($isAdmin): ?><a class="zp-btn accent pg-hero-act" href="admin.php#land">录入</a><?php endif; ?>
+    <div class="pg-hero-actions">
+      <?= $treeCaps ?>
+      <?php if ($isAdmin): ?><a class="zp-btn accent pg-hero-act" href="admin.php#land">录入</a><?php endif; ?>
+    </div>
   </header>
 
   <?php if (!$lands): ?>
