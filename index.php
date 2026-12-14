@@ -185,6 +185,7 @@ $zp_data = [
     <button type="button" id="zpFit" title="整棵树塞进一屏"><svg class="zp-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.6H2.6V6M10 2.6h3.4V6M6 13.4H2.6V10M10 13.4h3.4V10"></path></svg><span class="lbl">全屏</span></button>
     <button type="button" id="zpReset" title="重置缩放"><svg class="zp-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.7-3.7"></path><path d="M13.3 2.6v2.8h-2.8"></path></svg><span class="lbl">重置</span></button>
     <button type="button" id="zpToggle" title="切到横排"><svg class="zp-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 5.6h9.2M9.3 3.1l2.5 2.5-2.5 2.5"></path><path d="M13.4 10.4H4.2M6.7 7.9l-2.5 2.5 2.5 2.5"></path></svg><span class="lbl">切换</span></button>
+    <button type="button" id="zpDownload" title="下载当前族谱高清大图"><svg class="zp-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.6v7.6M4.8 7.2 8 10.4l3.2-3.2"></path><path d="M3 12.6h10"></path></svg><span class="lbl">下载</span></button>
   </div>
   <?php if (!$hasAnyTree): ?>
     <div class="zp-capsule zp-tree-caps" id="zpTreeCaps"><a class="on" href="admin.php#trees">创建族谱</a></div>

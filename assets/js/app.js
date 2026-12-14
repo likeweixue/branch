@@ -870,6 +870,123 @@
     });
   }
 
+  /* ---------------- 下载高清大图 ---------------- */
+  function collectCssText() {
+    var out = [];
+    Array.prototype.forEach.call(document.styleSheets, function (ss) {
+      var rules;
+      try { rules = ss.cssRules; } catch (e) { return; }
+      if (!rules) return;
+      Array.prototype.forEach.call(rules, function (r) { out.push(r.cssText); });
+    });
+    return out.join('\n');
+  }
+  function inlineTreeImages(root) {
+    var imgs = Array.prototype.slice.call(root.querySelectorAll('image'));
+    return Promise.all(imgs.map(function (img) {
+      var href = img.getAttribute('href') || img.getAttribute('xlink:href') || '';
+      if (!href || /^data:/i.test(href)) return Promise.resolve();
+      return fetch(href, { mode: 'cors', credentials: 'omit' })
+        .then(function (r) { if (!r.ok) throw new Error('fetch'); return r.blob(); })
+        .then(function (blob) {
+          return new Promise(function (resolve, reject) {
+            var fr = new FileReader();
+            fr.onload = function () { resolve(fr.result); };
+            fr.onerror = reject;
+            fr.readAsDataURL(blob);
+          });
+        })
+        .then(function (data) {
+          img.setAttribute('href', data);
+          img.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', data);
+        })
+        .catch(function () {
+          // 图床未开放跨域时去掉头像，保证整棵树仍可导出
+          if (img.parentNode) img.parentNode.removeChild(img);
+        });
+    }));
+  }
+  function exportTreePng() {
+    var btn = document.getElementById('zpDownload');
+    var curSvg = document.querySelector('#zpStage svg');
+    if (!curSvg || !Object.keys(pos).length) { toast('还没有可下载的族谱'); return; }
+    if (btn && btn.disabled) return;
+    if (btn) btn.disabled = true;
+    toast('正在生成高清大图…');
+
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    Object.keys(pos).forEach(function (id) {
+      var p = pos[id];
+      minX = Math.min(minX, p.x - NODE_W / 2);
+      maxX = Math.max(maxX, p.x + NODE_W / 2);
+      minY = Math.min(minY, p.y - NODE_H / 2);
+      maxY = Math.max(maxY, p.y + NODE_H / 2);
+    });
+    var pad = 50;
+    minX -= pad; minY -= pad; maxX += pad; maxY += pad;
+    var w = Math.ceil(maxX - minX), h = Math.ceil(maxY - minY);
+
+    var clone = curSvg.cloneNode(true);
+    clone.setAttribute('xmlns', SVGNS);
+    clone.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+    clone.setAttribute('width', w);
+    clone.setAttribute('height', h);
+    clone.setAttribute('viewBox', [minX, minY, w, h].join(' '));
+    var vpC = clone.querySelector('#vp');
+    if (vpC) vpC.removeAttribute('transform');
+    var styleEl = document.createElementNS(SVGNS, 'style');
+    styleEl.textContent = collectCssText();
+    clone.insertBefore(styleEl, clone.firstChild);
+
+    function done() { if (btn) btn.disabled = false; }
+    inlineTreeImages(clone).then(function () {
+      var str = new XMLSerializer().serializeToString(clone);
+      var svgUrl = URL.createObjectURL(new Blob([str], { type: 'image/svg+xml;charset=utf-8' }));
+      var img = new Image();
+      img.onload = function () {
+        var scale = Math.min(3, 8000 / w, 8000 / h);
+        if (!isFinite(scale) || scale < 1) scale = 1;
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.round(w * scale);
+        canvas.height = Math.round(h * scale);
+        var ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#efece7';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(svgUrl);
+        canvas.toBlob(function (blob) {
+          if (!blob) { toast('导出失败，请重试'); done(); return; }
+          var nameEl = document.querySelector('#zpTreeCaps a.on');
+          var tname = nameEl ? nameEl.textContent.trim() : '族谱';
+          var d = new Date();
+          var ds = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = (tname || '族谱') + '-族谱-' + ds + '.png';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+          toast('已下载高清大图');
+          done();
+        }, 'image/png');
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(svgUrl);
+        toast('导出失败，请重试');
+        done();
+      };
+      img.src = svgUrl;
+    }).catch(function () {
+      toast('导出失败，请重试');
+      done();
+    });
+  }
+  function setupDownload() {
+    var b = document.getElementById('zpDownload');
+    if (b) b.addEventListener('click', exportTreePng);
+  }
+
   /* ---------------- 搜索族人 ---------------- */
   function flyTo(id) {
     var p = pos[id];
@@ -1024,6 +1141,7 @@
   function boot() {
     renderLegend();
     setupAuth();
+    setupDownload();
     if (!members.length) {
       var em = document.getElementById('zpEmpty'); if (em) em.style.display = 'flex';
       return;
